@@ -1,6 +1,12 @@
 # Estado do projecto
 
-Última verificação: 2026-11-28, na **revisão independente [E1.07-D3-PD88-P-C1-M](tasks/E1.07-D3-PD88-P-C1-M.md)** da correcção C1 (checkpoint revisto `3b90de9f0735fdb79b59112f7de36974f62c209b`; `origin/main = fce522286c4a4d2d76d9c5aff1ae48bca930b850`, com a PD88-P-M integrada pelo PR #51 e a C1 ainda por integrar; branch `docs/e107-d3-pd88-p-c1-m` a partir de `3b90de9`; só documentação; sem merge). Oito veredictos separados (C1-M §9): **RV-PD88PM-01 GO com ressalvas; RV-PD88PM-02 GO com ressalvas; RV-PD88PM-03 NO-GO (parcial); aprovação documental da PD-88 NO-GO; restrições isoladas NO-GO; migração 12 NO-GO; D3-A-P NO-GO; distribuição comercial NO-GO.**
+Última verificação em 2026-11-29, na [correcção documental E1.07-D3-PD88-P-C2](tasks/E1.07-D3-PD88-P-C2.md). A branch `docs/e107-d3-pd88-p-c2` parte de `origin/main = fce522286c4a4d2d76d9c5aff1ae48bca930b850` e incorpora os dois commits documentais C1 e C1-M que ainda não estavam na `main`.
+
+- P-INV-12 exige custódia independente na emissão, rotação e recuperação empresarial. A C2 vincula o nascimento da identidade ao pedido, restringe nomeações existentes ao tenant autorizado, completa H6 e formaliza DP-15 a DP-19 (D-267 a D-271). Os quatro achados Altos permanecem nos relatórios históricos, com correcções propostas para apreciação independente.
+- A sonda SQLite em memória confirmou 100 casos base e 25 variantes nas quatro configurações FK/RT. A validação do DDL futuro, da aquisição dos factos autenticados, dos tempos observáveis do serviço e da custódia no ambiente real continua pendente.
+- PD-88 continua aberta e bloqueante. Próximo gate **E1.07-D3-PD88-P-C2-M**. Migração 12, D3-A-P, D3-A, activação administrativa, disponibilidade da CLI `recovery` e distribuição comercial continuam em NO-GO. A proposta PD-91 permanece separada.
+
+Verificação anterior (PD88-P-C1-M): 2026-11-28, na **revisão independente [E1.07-D3-PD88-P-C1-M](tasks/E1.07-D3-PD88-P-C1-M.md)** da correcção C1 (checkpoint revisto `3b90de9f0735fdb79b59112f7de36974f62c209b`; `origin/main = fce522286c4a4d2d76d9c5aff1ae48bca930b850`, com a PD88-P-M integrada pelo PR #51 e a C1 ainda por integrar; branch `docs/e107-d3-pd88-p-c1-m` a partir de `3b90de9`; só documentação; sem merge). Oito veredictos separados (C1-M §9): **RV-PD88PM-01 GO com ressalvas; RV-PD88PM-02 GO com ressalvas; RV-PD88PM-03 NO-GO (parcial); aprovação documental da PD-88 NO-GO; restrições isoladas NO-GO; migração 12 NO-GO; D3-A-P NO-GO; distribuição comercial NO-GO.**
 - **Achados:** RV-PD88PC1M-01 **Alto**: a emissão e a rotação do código de recuperação empresarial não têm invariante; no protótipo P12, a AI sozinha roda o código, consome-o e conclui a recuperação com `V` (reproduzido pelo revisor e reconfirmado pelo agente principal). Médios: 02 (frescura não liga a identidade à aceitação; "nunca reescrita" sobrestimado), 03 (nomeação `EXISTING` de identidade de outro tenant, com oráculo), 04 (H6 incompleta: associações, âmbito e perfis), 05 (a excepção DP-15 não é estrutural), 06 (lint canónico com worktrees em `.claude/worktrees/`) e 16 (4 de 8 mutações do revisor sobrevivem à PoC). Baixos: 07 a 11. Informativos: 12 a 15.
 - **Confirmado:** o contorno `SUSPENDED → INACTIVE → ACTIVE` está fechado nas quatro configurações FK/RT. O transplante do código é recusado. Uma credencial alterada entre o pedido e a aceitação invalida a nomeação. Autoconcessão, fontes órfãs ou estrangeiras e acesso cruzado em nomeação e levantamento são recusados. A PoC do autor dá 38/38 e 13/13 mutações. A C1 não atribui ao SQLite identificação humana nem não-forjabilidade.
 - **DP-15 a 19:** não estão registadas em `decisions.md` (termina em D-266). Parecer: aprovar com condições, dependentes de D4 (15, 16, 17), R2 (19) e validação externa (DP-05, DP-10). Próximo gate: **E1.07-D3-PD88-P-C2**, só documental, seguida de C2-M.
@@ -414,6 +420,12 @@ node -v   # v24.22.3
 Noutra máquina, instale o Node 24.22.3 (instalador oficial ou um gestor de versões que leia `.node-version`, como o fnm) e o pnpm 9.15.9. Com o Node 24 em Windows x64 não são necessárias ferramentas de compilação C++: o `better-sqlite3` descarrega um binário pré-compilado.
 
 ## Validação verificada
+
+### E1.07-D3-PD88-P-C2, 2026-11-28 a 2026-11-29
+
+- `pnpm.cmd check` na worktree exclusiva fora da raiz (Node 24.22.3, pnpm 9.15.9, código de `5d00ce2`). Saída 0 em 325 s, lint e typecheck aprovados, 32 ficheiros, 1289 aprovados + 2 `expected fail`, 12 builds, 0 timeouts PD-65.
+- 39 avisos de limpeza, 33 repetições e seis desistências. Três desistências decorrem de erros injectados e três de ligações mantidas abertas deliberadamente. Cinco testes isolados reproduziram a distribuição, com ausência final dos caminhos examinados. A worktree própria foi removida. Classificação por teste e confronto com C1-M na [C2 §11](tasks/E1.07-D3-PD88-P-C2.md#11-validação-git-e-publicação).
+- Sondas SQLite descartáveis, 100 casos base e 25 variantes nas quatro FK/RT, mais quatro controlos do isolamento da resposta e quatro diferenciais. `git diff --check` limpo. Nenhum ficheiro de teste ou configuração faz parte da publicação C2.
 
 ### E1.07-D3-PD88-P-C1-M (revisão independente de `3b90de9`), 2026-11-28
 
