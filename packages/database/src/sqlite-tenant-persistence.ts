@@ -1,9 +1,13 @@
 import type Database from 'better-sqlite3';
 
 import {
+  assertBranchUpdatable,
+  assertCompanyUpdatable,
   assertSameTenant,
   assertTenantContext,
   createBranch,
+  INITIAL_COMPANY_STATUS,
+  isCompanyOpen,
   RecordConflictError,
   RecordNotFoundError,
   restoreCompany,
@@ -59,8 +63,9 @@ const SQL = {
   insertCompany: `INSERT INTO companies
     (id, tenant_id, jurisdiction, legal_name, trade_name, nif, status, created_at, updated_at)
     VALUES (@id, @tenantId, @jurisdiction, @legalName, @tradeName, @nif, @status, @createdAt, @updatedAt)`,
+  // Sem `status`: o estado só muda pelo canal de ciclo de vida (migração 11).
   updateCompany: `UPDATE companies SET jurisdiction = @jurisdiction, legal_name = @legalName,
-    trade_name = @tradeName, nif = @nif, status = @status, updated_at = @updatedAt
+    trade_name = @tradeName, nif = @nif, updated_at = @updatedAt
     WHERE tenant_id = @tenantId AND id = @id`,
   branchById: `SELECT ${BRANCH_COLUMNS} FROM branches WHERE tenant_id = @tenantId AND id = @id`,
   branchIdExists: 'SELECT 1 FROM branches WHERE id = ?',
@@ -72,7 +77,7 @@ const SQL = {
     (id, tenant_id, company_id, name, code, sector_type, status, created_at, updated_at)
     VALUES (@id, @tenantId, @companyId, @name, @code, @sectorType, @status, @createdAt, @updatedAt)`,
   updateBranch: `UPDATE branches SET name = @name, code = @code, sector_type = @sectorType,
-    status = @status, updated_at = @updatedAt
+    updated_at = @updatedAt
     WHERE tenant_id = @tenantId AND id = @id AND company_id = @companyId`,
 } as const;
 
@@ -123,8 +128,9 @@ export const createSqliteTenantPersistence = (database: SqliteDatabase): SqliteT
       assertTenantContext(context);
     };
 
-    const assertBranchWritable = (context: TenantContext, branch: Branch): void => {
-      if (!companyInTenant(context, branch.companyId)) throw new RecordNotFoundError('Company');
+    const assertBranchWritable = (context: TenantContext, branch: Branch): Company => {
+      const company = companyInTenant(context, branch.companyId);
+      if (!company) throw new RecordNotFoundError('Company');
       const codeTaken = statements.branchCodeTaken.get({
         code: branch.code,
         companyId: branch.companyId,
@@ -132,6 +138,7 @@ export const createSqliteTenantPersistence = (database: SqliteDatabase): SqliteT
         tenantId: context.tenantId,
       });
       if (codeTaken !== undefined) throw new RecordConflictError('duplicate-branch-code');
+      return company;
     };
 
     const companies: CompanyStore = {
@@ -149,6 +156,7 @@ export const createSqliteTenantPersistence = (database: SqliteDatabase): SqliteT
         if (statements.tenantHasCompany.get(context.tenantId) !== undefined) {
           throw new RecordConflictError('tenant-already-has-company');
         }
+        if (company.status !== INITIAL_COMPANY_STATUS) throw new RecordConflictError('company-not-draft');
         statements.insertCompany.run(companyParameters(company));
       },
       update: (context, candidate) => {
@@ -157,7 +165,7 @@ export const createSqliteTenantPersistence = (database: SqliteDatabase): SqliteT
         assertSameTenant(context, company);
         const current = companyInTenant(context, company.id);
         if (!current) throw new RecordNotFoundError('Company');
-        if (current.createdAt !== company.createdAt) throw new RecordConflictError('immutable-field');
+        assertCompanyUpdatable(current, company);
         statements.updateCompany.run(companyParameters(company));
       },
     };
@@ -177,10 +185,11 @@ export const createSqliteTenantPersistence = (database: SqliteDatabase): SqliteT
         guard(context);
         const branch = createBranch(candidate);
         assertSameTenant(context, branch);
-        assertBranchWritable(context, branch);
+        const company = assertBranchWritable(context, branch);
         if (statements.branchIdExists.get(branch.id) !== undefined) {
           throw new RecordConflictError('duplicate-id');
         }
+        if (!isCompanyOpen(company.status)) throw new RecordConflictError('company-not-open');
         statements.insertBranch.run(branchParameters(branch));
       },
       update: (context, candidate) => {
@@ -190,9 +199,7 @@ export const createSqliteTenantPersistence = (database: SqliteDatabase): SqliteT
         const current = branchInTenant(context, branch.id);
         if (!current) throw new RecordNotFoundError('Branch');
         assertBranchWritable(context, branch);
-        if (current.createdAt !== branch.createdAt || current.sectorType !== branch.sectorType) {
-          throw new RecordConflictError('immutable-field');
-        }
+        assertBranchUpdatable(current, branch);
         const result = statements.updateBranch.run(branchParameters(branch));
         if (result.changes !== 1) throw new RecordNotFoundError('Branch');
       },

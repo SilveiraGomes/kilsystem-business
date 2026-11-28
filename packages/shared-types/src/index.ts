@@ -5,6 +5,7 @@ export * from './company.js';
 export * from './errors.js';
 export * from './identifiers.js';
 export * from './identity-repositories.js';
+export * from './lifecycle.js';
 export * from './membership.js';
 export * from './password-policy.js';
 export * from './permission.js';

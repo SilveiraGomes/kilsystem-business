@@ -47,6 +47,7 @@ import {
   newRole,
   TEST_CATALOG,
 } from './authorization-fixtures';
+import { changeBranchStatus, persistCompany } from './company-lifecycle';
 import { branchInput, contextFor, CREATED_AT, newCompany, newId, UPDATED_AT } from './fixtures';
 import { newBranchMembership, newCompanyMembership, newUser } from './identity-fixtures';
 import type { IdentityRepositories } from './membership-repository-contract';
@@ -102,8 +103,8 @@ const seed = async (repositories: AuthorizationRepositories): Promise<Scenario> 
   const southA = createBranch(branchInput(companyA, { code: 'A-SUL', sectorType: 'PHARMACY' }));
   const closedA = createBranch(branchInput(companyA, { code: 'A-FECHADA', status: 'INACTIVE' }));
   const storeB = createBranch(branchInput(companyB, { code: 'B-LOJA' }));
-  await repositories.companies.create(contextA, companyA);
-  await repositories.companies.create(contextB, companyB);
+  await persistCompany(repositories.companies, repositories.lifecycle, companyA, contextA);
+  await persistCompany(repositories.companies, repositories.lifecycle, companyB, contextB);
   for (const branch of [northA, southA, closedA]) await repositories.branches.create(contextA, branch);
   await repositories.branches.create(contextB, storeB);
 
@@ -474,7 +475,12 @@ export const describeAuthorizationRepositoryContract = (
         await harness.branchMemberships.update(s.contextA, { ...deactivateBranchMembership(north, UPDATED_AT), status: 'ACTIVE' });
         expect(await granted(s.carol, 'branches.read', branchTarget(s.companyA, s.northA))).toBe(true);
 
-        await harness.branches.update(s.contextA, deactivateBranch(s.northA, UPDATED_AT));
+        // Migração 11: o `update` comum não muda o estado; a desactivação passa pelo canal de ciclo de vida.
+        await expect(harness.branches.update(s.contextA, deactivateBranch(s.northA, UPDATED_AT))).rejects.toMatchObject({
+          reason: 'status-mismatch',
+        });
+        expect(await granted(s.carol, 'branches.read', branchTarget(s.companyA, s.northA))).toBe(true);
+        await changeBranchStatus(harness.lifecycle, s.northA, 'INACTIVE', UPDATED_AT, s.contextA);
         expect(deniedWith(await evaluate(s.carol, 'branches.read', branchTarget(s.companyA, s.northA)))).toBe('branch-out-of-scope');
 
         await harness.companyMemberships.update(s.contextA, deactivateCompanyMembership(s.aliceAtA, UPDATED_AT));

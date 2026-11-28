@@ -17,11 +17,13 @@ import {
 } from '../packages/database/src/index';
 import {
   createBranch,
+  MAX_TEXT_LENGTH,
   RecordConflictError,
   SECTOR_TYPES,
   type CompanyId,
   type TenantContext,
 } from '../packages/shared-types/src/index';
+import { persistCompany, testLifecycle } from './support/company-lifecycle';
 import { branchInput, contextFor, CREATED_AT, newCompany, newId } from './support/fixtures';
 import { createTemporaryDatabase, type TemporaryDatabase } from './support/sqlite-harness';
 
@@ -31,6 +33,12 @@ const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
 // verifiquem sempre o esquema completo em vez de um número fixo.
 const ALL_VERSIONS = MIGRATIONS.map((migration) => migration.version);
 const LATEST_VERSION = MIGRATIONS.length;
+/**
+ * E1.07-D3-PD78-C2: na migração 11, triggers BEFORE (criação em DRAFT, estabelecimento em empresa aberta)
+ * correm antes de CHECK e FK. Os casos que afirmam essas mensagens correm também sobre as migrações 1-10,
+ * onde continuam a ser a primeira barreira, para não perder a discriminação (RV-C2PM-04).
+ */
+const MIGRATED_TO_10 = MIGRATIONS.slice(0, 10);
 
 const insertCompanyRow = (database: SqliteDatabase, values: Record<string, string | null> = {}): void => {
   database
@@ -44,7 +52,8 @@ const insertCompanyRow = (database: SqliteDatabase, values: Record<string, strin
       jurisdiction: 'ZZ',
       legal_name: 'Registo directo, Lda.',
       nif: 'NIF-TESTE-0001',
-      status: 'ACTIVE',
+      // Migração 11: empresas só são criadas em DRAFT (DP-C2P-02).
+      status: 'DRAFT',
       tenant_id: newId(),
       trade_name: null,
       updated_at: CREATED_AT,
@@ -89,9 +98,9 @@ describe('SQLite persistence (E1.04)', () => {
     temporary.dispose();
   });
 
-  const migratedDatabase = (): SqliteDatabase => {
+  const migratedDatabase = (migrations: readonly Migration[] = MIGRATIONS): SqliteDatabase => {
     const database = temporary.open();
-    runMigrations(database);
+    runMigrations(database, migrations);
     return database;
   };
 
@@ -151,7 +160,7 @@ describe('SQLite persistence (E1.04)', () => {
     it('re-runs safely without touching existing data', async () => {
       const database = migratedDatabase();
       const company = newCompany();
-      await createSqliteTenantPersistence(database).companies.create(contextFor(company.tenantId), company);
+      await persistCompany(createSqliteTenantPersistence(database).companies, testLifecycle(database), company);
 
       expect(runMigrations(database)).toEqual({ applied: [], currentVersion: LATEST_VERSION });
       database.close();
@@ -209,7 +218,7 @@ describe('SQLite persistence (E1.04)', () => {
         createBranch(branchInput(company, { code: sectorType, sectorType })),
       );
       const writer = createSqliteTenantPersistence(first);
-      await writer.companies.create(context, company);
+      await persistCompany(writer.companies, testLifecycle(first), company, context);
       for (const branch of branches) await writer.branches.create(context, branch);
       first.close();
 
@@ -226,18 +235,17 @@ describe('SQLite persistence (E1.04)', () => {
   });
 
   describe('database-level integrity', () => {
-    it('ties every branch to a company of the same tenant', () => {
-      const database = migratedDatabase();
+    it.each([
+      ['migrations 1-10', MIGRATED_TO_10, 'FOREIGN KEY constraint failed'],
+      ['migration 11', MIGRATIONS, 'constraint failed: branches are created only in DRAFT or ACTIVE companies'],
+    ] as const)('ties every branch to a company of the same tenant (%s)', (_label, migrations, refusal) => {
+      const database = migratedDatabase(migrations);
       const companyId = newId();
       const tenantId = newId();
       insertCompanyRow(database, { id: companyId, tenant_id: tenantId });
 
-      expect(() => insertBranchRow(database, { company_id: companyId, tenant_id: newId() })).toThrow(
-        'FOREIGN KEY constraint failed',
-      );
-      expect(() => insertBranchRow(database, { company_id: newId(), tenant_id: tenantId })).toThrow(
-        'FOREIGN KEY constraint failed',
-      );
+      expect(() => insertBranchRow(database, { company_id: companyId, tenant_id: newId() })).toThrow(refusal);
+      expect(() => insertBranchRow(database, { company_id: newId(), tenant_id: tenantId })).toThrow(refusal);
       insertBranchRow(database, { company_id: companyId, tenant_id: tenantId });
       expect(count(database, 'branches')).toBe(1);
     });
@@ -297,10 +305,38 @@ describe('SQLite persistence (E1.04)', () => {
       [{ jurisdiction: 'zz' }, 'CHECK constraint failed'],
       [{ legal_name: '   ' }, 'CHECK constraint failed'],
       [{ created_at: '2026-11-14T00:00:00.000Z' }, 'companies_chronology'],
-    ] as const)('rejects the invalid company row %j', (values, message) => {
+    ] as const)('rejects the invalid company row %j (migrations 1-10, CHECK is the first barrier)', (values, message) => {
+      const database = migratedDatabase(MIGRATED_TO_10);
+
+      // As linhas originais destes casos eram ACTIVE; a mensagem afirmada continua a ser a do CHECK.
+      expect(() => insertCompanyRow(database, { status: 'ACTIVE', ...values })).toThrow(message);
+    });
+
+    it.each([
+      [{ status: 'DELETED' }, 'constraint failed: companies are created as DRAFT'],
+      [{ nif: null, status: 'ACTIVE' }, 'constraint failed: companies are created as DRAFT'],
+      [{ jurisdiction: 'zz' }, 'CHECK constraint failed'],
+      [{ legal_name: '   ' }, 'CHECK constraint failed'],
+      [{ created_at: '2026-11-14T00:00:00.000Z' }, 'companies_chronology'],
+    ] as const)('rejects the invalid company row %j at migration 11', (values, message) => {
       const database = migratedDatabase();
 
       expect(() => insertCompanyRow(database, values)).toThrow(message);
+      expect(count(database, 'companies')).toBe(0);
+    });
+
+    it('keeps the ACTIVE-requires-NIF CHECK as the barrier of an activation without NIF (migration 11)', () => {
+      const database = migratedDatabase();
+      const id = newId();
+      insertCompanyRow(database, { id, nif: null });
+
+      expect(() => database.prepare("UPDATE companies SET status = 'ACTIVE' WHERE id = ?").run(id)).toThrow(
+        'companies_active_requires_nif',
+      );
+      expect(() => database.prepare("UPDATE companies SET status = 'DELETED' WHERE id = ?").run(id)).toThrow(
+        'constraint failed: companies status transition is not allowed',
+      );
+      expect(database.prepare('SELECT status FROM companies WHERE id = ?').pluck().get(id)).toBe('DRAFT');
     });
 
     it('rejects a company whose identifier equals its tenant (D-023)', () => {
@@ -336,7 +372,8 @@ describe('SQLite persistence (E1.04)', () => {
     it('commits related changes together', () => {
       const database = migratedDatabase();
       const persistence = createSqliteTenantPersistence(database);
-      const company = newCompany();
+      // Migração 11: `TenantStores` só cria empresas em DRAFT; a atomicidade é a mesma.
+      const company = newCompany({ status: 'DRAFT' });
       const context = contextFor(company.tenantId);
 
       persistence.transaction(({ branches, companies }) => {
@@ -352,7 +389,7 @@ describe('SQLite persistence (E1.04)', () => {
     it('rolls back every change when the work throws', () => {
       const database = migratedDatabase();
       const persistence = createSqliteTenantPersistence(database);
-      const company = newCompany();
+      const company = newCompany({ status: 'DRAFT' });
       const context = contextFor(company.tenantId);
 
       expect(() =>
@@ -370,7 +407,7 @@ describe('SQLite persistence (E1.04)', () => {
     it('rolls back earlier changes when a later operation breaks a rule', () => {
       const database = migratedDatabase();
       const persistence = createSqliteTenantPersistence(database);
-      const company = newCompany();
+      const company = newCompany({ status: 'DRAFT' });
       const context = contextFor(company.tenantId);
 
       expect(() =>
@@ -388,7 +425,7 @@ describe('SQLite persistence (E1.04)', () => {
     it('rejects asynchronous work and closes the stores afterwards', () => {
       const database = migratedDatabase();
       const persistence = createSqliteTenantPersistence(database);
-      const company = newCompany();
+      const company = newCompany({ status: 'DRAFT' });
       const context = contextFor(company.tenantId);
       let leaked: TenantStores | undefined;
 
@@ -427,10 +464,21 @@ describe('SQLite persistence (E1.04)', () => {
       const persistence = createSqliteTenantPersistence(database);
       const company = newCompany();
       const context = contextFor(company.tenantId);
-      await persistence.companies.create(context, company);
-      database.prepare("UPDATE companies SET jurisdiction = 'Z1' WHERE id = ?").run(company.id);
+      await persistCompany(persistence.companies, testLifecycle(database), company, context);
+      // Migração 11: a jurisdição de uma empresa ACTIVE deixou de ser alterável; a corrupção usa um campo
+      // não guardado por triggers (texto acima do limite do domínio, aceite pelo CHECK).
+      database.prepare('UPDATE companies SET legal_name = ? WHERE id = ?').run('L'.repeat(MAX_TEXT_LENGTH + 1), company.id);
 
       await expect(persistence.companies.findById(context, company.id)).rejects.toMatchObject({
+        name: 'PersistenceError',
+        reason: 'invalid-stored-record',
+      });
+
+      // A mesma corrupção da jurisdição, num rascunho (onde a jurisdição continua editável).
+      const draft = newCompany({ status: 'DRAFT' });
+      await persistence.companies.create(contextFor(draft.tenantId), draft);
+      database.prepare("UPDATE companies SET jurisdiction = 'Z1' WHERE id = ?").run(draft.id);
+      await expect(persistence.companies.findById(contextFor(draft.tenantId), draft.id)).rejects.toMatchObject({
         name: 'PersistenceError',
         reason: 'invalid-stored-record',
       });
@@ -453,7 +501,7 @@ describe('SQLite persistence (E1.04)', () => {
         const company = newCompany({ legalName: payload, tradeName: payload });
         const context = contextFor(company.tenantId);
         const branch = createBranch(branchInput(company, { code: payload, name: payload }));
-        await persistence.companies.create(context, company);
+        await persistCompany(persistence.companies, testLifecycle(database), company, context);
         await persistence.branches.create(context, branch);
 
         await expect(persistence.companies.findById(context, company.id)).resolves.toMatchObject({
@@ -470,7 +518,7 @@ describe('SQLite persistence (E1.04)', () => {
       const database = migratedDatabase();
       const persistence = createSqliteTenantPersistence(database);
       const victim = newCompany();
-      await persistence.companies.create(contextFor(victim.tenantId), victim);
+      await persistCompany(persistence.companies, testLifecycle(database), victim);
       const attacker: TenantContext = contextFor(newCompany().tenantId);
 
       for (const payload of payloads) {

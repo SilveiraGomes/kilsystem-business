@@ -42,6 +42,7 @@ import {
   createInternalDomainAuthorizationEvaluator,
   requireDomainEvaluationCatalog,
 } from '../services/local-api/src/authorization/domain-authorization-engine';
+import { persistCompany, testLifecycle } from './support/company-lifecycle';
 import {
   assignAtBranch,
   assignCompanyWide,
@@ -90,8 +91,9 @@ const seedDatabase = async (database: SqliteDatabase, authorization: SqliteAutho
   const companyB = newCompany({ legalName: 'Tenant B, Lda.' });
   const contextA = contextFor(companyA.tenantId);
   const contextB = contextFor(companyB.tenantId);
-  await tenant.companies.create(contextA, companyA);
-  await tenant.companies.create(contextB, companyB);
+  const lifecycle = testLifecycle(database);
+  await persistCompany(tenant.companies, lifecycle, companyA, contextA);
+  await persistCompany(tenant.companies, lifecycle, companyB, contextB);
   const northA = createBranch(branchInput(companyA, { code: 'A-NORTE' }));
   const southA = createBranch(branchInput(companyA, { code: 'A-SUL' }));
   const storeB = createBranch(branchInput(companyB, { code: 'B-LOJA' }));
@@ -180,7 +182,7 @@ describe('RBAC SQLite integrity (E1.07-D2/R1, migrations 6-7)', () => {
       const fresh = createTemporaryDatabase();
       try {
         const connection = fresh.open();
-        expect(runMigrations(connection)).toEqual({ applied: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], currentVersion: 10 });
+        expect(runMigrations(connection)).toEqual({ applied: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], currentVersion: 11 });
         const tables = connection
           .prepare("SELECT name, strict FROM pragma_table_list WHERE name IN ('roles', 'role_permissions', 'role_assignments') ORDER BY name")
           .all();
@@ -270,8 +272,8 @@ describe('RBAC SQLite integrity (E1.07-D2/R1, migrations 6-7)', () => {
         const snapshot = () => Object.fromEntries(tables.map((table) => [table, connection.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all()]));
         const before = snapshot();
 
-        expect(inspectMigrations(connection)).toMatchObject({ appliedVersions: [1, 2, 3, 4, 5], pendingVersions: [6, 7, 8, 9, 10] });
-        expect(runMigrations(connection)).toEqual({ applied: [6, 7, 8, 9, 10], currentVersion: 10 });
+        expect(inspectMigrations(connection)).toMatchObject({ appliedVersions: [1, 2, 3, 4, 5], pendingVersions: [6, 7, 8, 9, 10, 11] });
+        expect(runMigrations(connection)).toEqual({ applied: [6, 7, 8, 9, 10, 11], currentVersion: 11 });
         const after = snapshot();
         expect({ ...after, schema_migrations: after['schema_migrations']?.slice(0, 5) }).toEqual(before);
         expect(connection.prepare('SELECT checksum FROM schema_migrations WHERE version = 6').pluck().get()).toBe(
@@ -282,7 +284,7 @@ describe('RBAC SQLite integrity (E1.07-D2/R1, migrations 6-7)', () => {
         );
         expect(connection.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
         expect(connection.prepare('PRAGMA integrity_check').pluck().get()).toBe('ok');
-        expect(runMigrations(connection)).toEqual({ applied: [], currentVersion: 10 });
+        expect(runMigrations(connection)).toEqual({ applied: [], currentVersion: 11 });
         // A base actualizada aceita imediatamente perfis e atribuições da associação existente.
         const upgraded = createSqliteAuthorizationPersistence(connection);
         const role = newRole(company, { code: 'LEITOR' });
@@ -303,7 +305,7 @@ describe('RBAC SQLite integrity (E1.07-D2/R1, migrations 6-7)', () => {
         runMigrations(connection, MIGRATIONS.slice(0, 5));
         const broken = { ...MIGRATIONS[5], sql: `${MIGRATIONS[5]?.sql ?? ''}\nSELECT * FROM missing_table;` } as (typeof MIGRATIONS)[number];
         expect(() => runMigrations(connection, [...MIGRATIONS.slice(0, 5), broken])).toThrow(/missing_table/);
-        expect(inspectMigrations(connection)).toMatchObject({ appliedVersions: [1, 2, 3, 4, 5], pendingVersions: [6, 7, 8, 9, 10] });
+        expect(inspectMigrations(connection)).toMatchObject({ appliedVersions: [1, 2, 3, 4, 5], pendingVersions: [6, 7, 8, 9, 10, 11] });
         expect(connection.prepare("SELECT count(*) FROM sqlite_schema WHERE name LIKE 'role%'").pluck().get()).toBe(0);
         runMigrations(connection);
         const altered = [...MIGRATIONS.slice(0, 5), { ...MIGRATIONS[5], sql: `${MIGRATIONS[5]?.sql ?? ''}\n` } as (typeof MIGRATIONS)[number]];
@@ -333,7 +335,7 @@ describe('RBAC SQLite integrity (E1.07-D2/R1, migrations 6-7)', () => {
         const applying = createServiceUnderTest(serviceConfig(legacy.filename));
         services.push(applying);
         await applying.service.start();
-        expect(applying.service.startupReport).toMatchObject({ appliedMigrations: [7, 8, 9, 10], schemaVersion: 10 });
+        expect(applying.service.startupReport).toMatchObject({ appliedMigrations: [7, 8, 9, 10, 11], schemaVersion: 11 });
         await applying.service.stop();
       }, stopServicesThenDispose(services, legacy));
     });
@@ -370,7 +372,7 @@ describe('RBAC SQLite integrity (E1.07-D2/R1, migrations 6-7)', () => {
           .prepare('SELECT version, checksum FROM schema_migrations WHERE version <= 6 ORDER BY version')
           .all();
 
-        expect(runMigrations(connection)).toEqual({ applied: [7, 8, 9, 10], currentVersion: 10 });
+        expect(runMigrations(connection)).toEqual({ applied: [7, 8, 9, 10, 11], currentVersion: 11 });
         expect(snapshot()).toEqual(rowsBefore);
         expect(
           connection.prepare('SELECT version, checksum FROM schema_migrations WHERE version <= 6 ORDER BY version').all(),
@@ -399,7 +401,7 @@ describe('RBAC SQLite integrity (E1.07-D2/R1, migrations 6-7)', () => {
         const latest = MIGRATIONS[6] as (typeof MIGRATIONS)[number];
         const broken = { ...latest, sql: `${latest.sql}\nSELECT * FROM missing_table;` };
         expect(() => runMigrations(connection, [...MIGRATIONS.slice(0, 6), broken])).toThrow(/missing_table/);
-        expect(inspectMigrations(connection)).toMatchObject({ appliedVersions: [1, 2, 3, 4, 5, 6], pendingVersions: [7, 8, 9, 10] });
+        expect(inspectMigrations(connection)).toMatchObject({ appliedVersions: [1, 2, 3, 4, 5, 6], pendingVersions: [7, 8, 9, 10, 11] });
         expect(triggers()).toEqual(before);
         expect(connection.prepare('PRAGMA integrity_check').pluck().get()).toBe('ok');
 
@@ -509,9 +511,9 @@ describe('RBAC SQLite integrity (E1.07-D2/R1, migrations 6-7)', () => {
 
         const reopened = legacy.open();
         expect(reopened.prepare('PRAGMA integrity_check').pluck().get()).toBe('ok');
-        expect(inspectMigrations(reopened)).toMatchObject({ appliedVersions: [1, 2, 3, 4, 5, 6], pendingVersions: [7, 8, 9, 10] });
+        expect(inspectMigrations(reopened)).toMatchObject({ appliedVersions: [1, 2, 3, 4, 5, 6], pendingVersions: [7, 8, 9, 10, 11] });
         expect(reopened.prepare("SELECT count(*) FROM sqlite_schema WHERE type = 'trigger'").pluck().get()).toBe(before);
-        expect(runMigrations(reopened)).toEqual({ applied: [7, 8, 9, 10], currentVersion: 10 });
+        expect(runMigrations(reopened)).toEqual({ applied: [7, 8, 9, 10, 11], currentVersion: 11 });
       } finally {
         legacy.dispose();
       }
@@ -938,7 +940,8 @@ describe('RBAC SQLite integrity (E1.07-D2/R1, migrations 6-7)', () => {
       const rows: Record<string, { readonly columns: string; readonly values: () => readonly unknown[] }> = {
         companies: {
           columns: 'id, tenant_id, jurisdiction, legal_name, nif, status, created_at, updated_at',
-          values: () => [randomUUID(), randomUUID(), 'ZZ', 'Empresa Ficticia', `NIF-${token()}`, 'ACTIVE', CREATED_AT, CREATED_AT],
+          // Migração 11: empresas novas só em DRAFT; o caso continua a colidir apenas pelo rowid.
+          values: () => [randomUUID(), randomUUID(), 'ZZ', 'Empresa Ficticia', `NIF-${token()}`, 'DRAFT', CREATED_AT, CREATED_AT],
         },
         branches: {
           columns: 'id, tenant_id, company_id, name, code, sector_type, status, created_at, updated_at',
@@ -1019,7 +1022,7 @@ describe('RBAC SQLite integrity (E1.07-D2/R1, migrations 6-7)', () => {
       const contextA = contextFor(s.companyA.tenantId);
       // Empresa sem dependentes: só o trigger pode recusar a mudança de tenant (também com FK ligadas).
       const lone = newCompany({ legalName: 'Sem Dependentes, Lda.' });
-      await tenant.companies.create(contextFor(lone.tenantId), lone);
+      await persistCompany(tenant.companies, testLifecycle(database), lone);
       // Estabelecimento sem associação local da carol: a mudança de branch_id não colide com UNIQUE nem FK.
       const eastA = createBranch(branchInput(s.companyA, { code: 'A-ESTE' }));
       await tenant.branches.create(contextA, eastA);
