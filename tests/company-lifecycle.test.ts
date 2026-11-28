@@ -28,16 +28,20 @@ import {
   isCompanyTransitionAllowed,
   LifecycleTransitionError,
   OPEN_COMPANY_STATUSES,
+  parseBranchId,
   parseJurisdiction,
   parseTenantId,
+  RecordNotFoundError,
   restoreCompany,
   type Branch,
+  type BranchId,
   type BranchStatus,
   type Company,
   type CompanyMembership,
   type CompanyStatus,
   type LifecycleChannel,
   type TaxIdPolicy,
+  type TenantContext,
   type User,
 } from '../packages/shared-types/src/index';
 import { assignCompanyWide, grantTo, newRole } from './support/authorization-fixtures';
@@ -1296,6 +1300,157 @@ describe('E1.07-D3-PD78-C2 company lifecycle (migration 11)', () => {
       expect(database.prepare('SELECT status FROM company_memberships WHERE id = ?').pluck().get(s.membership.id)).toBe('ACTIVE');
       expect(database.prepare("SELECT count(*) FROM role_assignments WHERE status = 'ACTIVE'").pluck().get()).toBe(1);
     });
+  });
+
+  /*
+   * E1.07-PD90 (RV-C2M-01): o canal lê o estabelecimento e compara o estado esperado antes de ler a
+   * empresa. Sem o filtro de tenant nessa leitura, o resultado de um pedido estrangeiro passaria a
+   * depender do estado real do estabelecimento (`stale-status`, `unchanged` ou `RecordNotFoundError`
+   * de `Company`): um oráculo de existência e de estado entre tenants. Estes testes exigem que um
+   * estabelecimento de outro tenant seja indistinguível de um identificador inexistente.
+   */
+  describe('branch read isolation in the lifecycle channel (PD90-I)', () => {
+    interface TenantFixture {
+      readonly label: string;
+      readonly context: TenantContext;
+      readonly company: Company;
+      /** Estabelecimento ACTIVE. */
+      readonly open: Branch;
+      /** Estabelecimento INACTIVE. */
+      readonly closed: Branch;
+    }
+
+    const BRANCH_STATES = ['ACTIVE', 'INACTIVE'] as const satisfies readonly BranchStatus[];
+    /** Os quatro pares (esperado, seguinte): esperado errado, igual ao seguinte e transição real. */
+    const REQUESTS = BRANCH_STATES.flatMap((expected) => BRANCH_STATES.map((next) => ({ expected, next })));
+
+    /** Tenant independente: uma empresa ACTIVE (D-016) com um estabelecimento ACTIVE e outro INACTIVE. */
+    const tenantWith = async (database: SqliteDatabase, label: string, prefix: string, nif: string): Promise<TenantFixture> => {
+      const tenant = createSqliteTenantPersistence(database);
+      const lifecycle = testLifecycle(database);
+      const company = newCompany({ legalName: `${label}, Lda.`, nif });
+      const context = contextFor(company.tenantId);
+      await persistCompany(tenant.companies, lifecycle, company, context);
+      const open = createBranch(branchInput(company, { code: `${prefix}-ABERTO`, name: `${label} aberto` }));
+      const closing = createBranch(branchInput(company, { code: `${prefix}-FECHADO`, name: `${label} fechado`, sectorType: 'PHARMACY' }));
+      await tenant.branches.create(context, open);
+      await tenant.branches.create(context, closing);
+      const closed = await changeBranchStatus(lifecycle, closing, 'INACTIVE', UPDATED_AT, context);
+      return { closed, company, context, label, open };
+    };
+
+    const twoTenants = async (database: SqliteDatabase): Promise<readonly [TenantFixture, TenantFixture]> => {
+      const a = await tenantWith(database, 'Tenant A', 'A', 'NIF-TESTE-0101');
+      const b = await tenantWith(database, 'Tenant B', 'B', 'NIF-TESTE-0202');
+      // Identidades distintas: nenhum identificador nem código de um tenant existe no outro.
+      expect(a.company.tenantId).not.toBe(b.company.tenantId);
+      expect(a.company.id).not.toBe(b.company.id);
+      expect(new Set([a.open.id, a.closed.id, b.open.id, b.closed.id]).size).toBe(4);
+      expect(new Set([a.open.code, a.closed.code, b.open.code, b.closed.code]).size).toBe(4);
+      expect([a.open.status, a.closed.status, b.open.status, b.closed.status]).toEqual(['ACTIVE', 'INACTIVE', 'ACTIVE', 'INACTIVE']);
+      return [a, b];
+    };
+
+    /** O que o chamador consegue observar de um pedido: o resultado ou o erro (classe, tipo, motivo, texto). */
+    const observe = async (lifecycle: LifecycleChannel, context: TenantContext, id: BranchId, expected: BranchStatus, next: BranchStatus): Promise<unknown> => {
+      try {
+        const result = await lifecycle.branches.changeStatus(context, { at: LATER, expected, id, next });
+        return { outcome: result.outcome, record: result.record };
+      } catch (error) {
+        if (!(error instanceof Error)) return { thrown: error };
+        const { kind, reason } = error as { kind?: unknown; reason?: unknown };
+        return { kind, message: error.message, name: error.name, reason };
+      }
+    };
+
+    it.each(CONFIGURATIONS)(
+      '[PD90-I01] a branch of another tenant is indistinguishable from a missing one, for every expected status, with $label',
+      async (configuration) => {
+        const { database } = fresh();
+        applyPragmas(database, configuration);
+        const [a, b] = await twoTenants(database);
+        const lifecycle = testLifecycle(database);
+        const before = snapshot(database);
+        const missingId = parseBranchId(newId());
+
+        for (const [intruder, owner] of [[a, b], [b, a]] as const) {
+          for (const { expected, next } of REQUESTS) {
+            const request = `${intruder.label} -> ${owner.label}, expected ${expected}, next ${next}`;
+            const missing = await observe(lifecycle, intruder.context, missingId, expected, next);
+            expect(missing, `${request} (missing id)`).toEqual({
+              kind: 'Branch',
+              message: new RecordNotFoundError('Branch').message,
+              name: 'RecordNotFoundError',
+              reason: undefined,
+            });
+            for (const foreign of [owner.open, owner.closed]) {
+              const label = `${request}, foreign branch ${foreign.status}`;
+              const observed = await observe(lifecycle, intruder.context, foreign.id, expected, next);
+              // Sem diferença observável: o mesmo erro de um identificador inexistente, qualquer que seja
+              // o estado real do estabelecimento estrangeiro e o estado esperado pedido.
+              expect(observed, label).toEqual(missing);
+              // Em particular, um estado esperado errado não denuncia o estado real.
+              expect(observed, label).not.toMatchObject({ name: LifecycleTransitionError.name });
+              expect(observed, label).not.toMatchObject({ reason: 'stale-status' });
+              expect(observed, label).not.toMatchObject({ reason: 'status-mismatch' });
+            }
+          }
+          // Também a leitura pelos repositórios não alcança o estabelecimento nem a empresa do outro tenant.
+          const tenant = createSqliteTenantPersistence(database);
+          for (const foreign of [owner.open, owner.closed]) {
+            await expect(tenant.branches.findById(intruder.context, foreign.id)).resolves.toBeUndefined();
+          }
+          await expect(tenant.branches.listByCompany(intruder.context, owner.company.id)).resolves.toEqual([]);
+        }
+
+        // Nenhuma alteração de estado e nenhum evento novo, em nenhuma tabela.
+        expect(snapshot(database)).toEqual(before);
+        assertHistoryInvariant(database, configuration.label);
+      },
+    );
+
+    it.each(CONFIGURATIONS)(
+      '[PD90-I02] after the refused foreign requests, each tenant still changes its own branches, with $label',
+      async (configuration) => {
+        const { database } = fresh();
+        applyPragmas(database, configuration);
+        const [a, b] = await twoTenants(database);
+        const lifecycle = testLifecycle(database);
+        await expect(lifecycle.branches.changeStatus(a.context, { at: LATER, expected: 'INACTIVE', id: b.open.id, next: 'ACTIVE' })).rejects.toMatchObject({
+          kind: 'Branch',
+          name: 'RecordNotFoundError',
+        });
+        const branchEventsBefore = branchEvents(database).length;
+        const foreignRows = (owner: TenantFixture): unknown =>
+          database.prepare('SELECT rowid, * FROM branches WHERE tenant_id = ? ORDER BY rowid').all(owner.company.tenantId);
+        const bBefore = foreignRows(b);
+
+        // A desactiva o seu estabelecimento: aplicado, um evento TRANSITION do tenant A; B intacto.
+        const deactivated = await lifecycle.branches.changeStatus(a.context, { at: LATER, expected: 'ACTIVE', id: a.open.id, next: 'INACTIVE' });
+        expect(deactivated).toMatchObject({ outcome: 'applied', previous: 'ACTIVE', record: { id: a.open.id, status: 'INACTIVE', tenantId: a.company.tenantId } });
+        expect(branchEvents(database, a.open.id).at(-1)).toMatchObject({
+          kind: 'TRANSITION',
+          new_status: 'INACTIVE',
+          previous_status: 'ACTIVE',
+          tenant_id: a.company.tenantId,
+        });
+        expect(foreignRows(b)).toEqual(bBefore);
+
+        // B reactiva o seu estabelecimento inactivo: aplicado, com o seu próprio contexto.
+        const reactivated = await lifecycle.branches.changeStatus(b.context, { at: LATER, expected: 'INACTIVE', id: b.closed.id, next: 'ACTIVE' });
+        expect(reactivated).toMatchObject({ outcome: 'applied', previous: 'INACTIVE', record: { id: b.closed.id, status: 'ACTIVE', tenantId: b.company.tenantId } });
+        // O estado esperado errado no próprio tenant continua a ser um estado obsoleto, sem evento.
+        await expect(lifecycle.branches.changeStatus(b.context, { at: LATER, expected: 'INACTIVE', id: b.open.id, next: 'ACTIVE' })).rejects.toMatchObject({
+          name: LifecycleTransitionError.name,
+          reason: 'stale-status',
+        });
+        expect(branchEvents(database)).toHaveLength(branchEventsBefore + 2);
+        expect(statusOf(database, 'branches', a.open.id)).toBe('INACTIVE');
+        expect(statusOf(database, 'branches', b.closed.id)).toBe('ACTIVE');
+        expect(statusOf(database, 'branches', b.open.id)).toBe('ACTIVE');
+        assertHistoryInvariant(database, configuration.label);
+      },
+    );
   });
 
   describe('service composition (C2-R04)', () => {
