@@ -1,24 +1,42 @@
 import {
+  assertBranchUpdatable,
+  assertCompanyUpdatable,
   assertSameTenant,
   assertTenantContext,
+  BRANCH_STATUSES,
+  COMPANY_STATUSES,
   createBranch,
+  INITIAL_COMPANY_STATUS,
+  isCompanyOpen,
+  LifecycleTransitionError,
+  parseBranchId,
+  parseCompanyId,
+  parseOneOf,
+  parseTimestamp,
   RecordConflictError,
   RecordNotFoundError,
   restoreCompany,
+  transitionBranchStatus,
+  transitionCompanyStatus,
   type Branch,
   type BranchId,
+  type BranchLifecycle,
   type BranchRepository,
   type Company,
   type CompanyId,
+  type CompanyLifecycle,
   type CompanyRepository,
   type TenantContext,
 } from '../../packages/shared-types/src/index';
+import { TEST_TAX_ID_POLICY } from './fixtures';
 import type { TenantRepositoryHarness } from './tenant-repository-contract';
 
 /*
  * Implementação em memória EXCLUSIVA PARA TESTES. Não é persistência real, não sobrevive ao
  * processo e não deve ser importada por código de produção. Serve de referência executável
- * da suite de contrato, ao lado da implementação SQLite de `packages/database`.
+ * da suite de contrato, ao lado da implementação SQLite de `packages/database`. Replica à mão as
+ * regras da migração 11 (criação em DRAFT, estabelecimentos em empresa aberta, `update` sem estado
+ * e o canal de ciclo de vida); a suite de contrato garante a paridade com o SQLite.
  */
 
 // Converte excepções síncronas em promessas rejeitadas, como numa implementação assíncrona real.
@@ -26,6 +44,14 @@ const settle = <T>(operation: () => T): Promise<T> =>
   new Promise<T>((resolve) => {
     resolve(operation());
   });
+
+const parseInstant = (value: unknown): string => {
+  try {
+    return parseTimestamp(value, 'at');
+  } catch (error) {
+    throw new LifecycleTransitionError('invalid-instant', { cause: error });
+  }
+};
 
 export const createInMemoryTenantRepositories = (): TenantRepositoryHarness => {
   const companies = new Map<CompanyId, Company>();
@@ -41,13 +67,15 @@ export const createInMemoryTenantRepositories = (): TenantRepositoryHarness => {
     return branch?.tenantId === context.tenantId ? branch : undefined;
   };
 
-  const assertBranchWritable = (context: TenantContext, branch: Branch): void => {
-    if (!companyInTenant(context, branch.companyId)) throw new RecordNotFoundError('Company');
+  const assertBranchWritable = (context: TenantContext, branch: Branch): Company => {
+    const company = companyInTenant(context, branch.companyId);
+    if (!company) throw new RecordNotFoundError('Company');
     const codeTaken = [...branches.values()].some(
       (existing) =>
         existing.companyId === branch.companyId && existing.code === branch.code && existing.id !== branch.id,
     );
     if (codeTaken) throw new RecordConflictError('duplicate-branch-code');
+    return company;
   };
 
   const companyRepository: CompanyRepository = {
@@ -65,6 +93,7 @@ export const createInMemoryTenantRepositories = (): TenantRepositoryHarness => {
         if ([...companies.values()].some((existing) => existing.tenantId === context.tenantId)) {
           throw new RecordConflictError('tenant-already-has-company');
         }
+        if (company.status !== INITIAL_COMPANY_STATUS) throw new RecordConflictError('company-not-draft');
         companies.set(company.id, company);
       }),
     update: (context, candidate) =>
@@ -74,7 +103,7 @@ export const createInMemoryTenantRepositories = (): TenantRepositoryHarness => {
         assertSameTenant(context, company);
         const current = companyInTenant(context, company.id);
         if (!current) throw new RecordNotFoundError('Company');
-        if (current.createdAt !== company.createdAt) throw new RecordConflictError('immutable-field');
+        assertCompanyUpdatable(current, company);
         companies.set(company.id, company);
       }),
   };
@@ -97,8 +126,9 @@ export const createInMemoryTenantRepositories = (): TenantRepositoryHarness => {
         assertTenantContext(context);
         const branch = createBranch(candidate);
         assertSameTenant(context, branch);
-        assertBranchWritable(context, branch);
+        const company = assertBranchWritable(context, branch);
         if (branches.has(branch.id)) throw new RecordConflictError('duplicate-id');
+        if (!isCompanyOpen(company.status)) throw new RecordConflictError('company-not-open');
         branches.set(branch.id, branch);
       }),
     update: (context, candidate) =>
@@ -109,12 +139,52 @@ export const createInMemoryTenantRepositories = (): TenantRepositoryHarness => {
         const current = branchInTenant(context, branch.id);
         if (!current) throw new RecordNotFoundError('Branch');
         assertBranchWritable(context, branch);
-        if (current.createdAt !== branch.createdAt || current.sectorType !== branch.sectorType) {
-          throw new RecordConflictError('immutable-field');
-        }
+        assertBranchUpdatable(current, branch);
         branches.set(branch.id, branch);
       }),
   };
 
-  return { branches: branchRepository, companies: companyRepository };
+  const companyLifecycle: CompanyLifecycle = {
+    changeStatus: (context, request) =>
+      settle(() => {
+        assertTenantContext(context);
+        const id = parseCompanyId(request.id, 'id');
+        const expected = parseOneOf(request.expected, COMPANY_STATUSES, 'expected');
+        const next = parseOneOf(request.next, COMPANY_STATUSES, 'next');
+        const at = parseInstant(request.at);
+        const current = companyInTenant(context, id);
+        if (!current) throw new RecordNotFoundError('Company');
+        if (current.status !== expected) throw new LifecycleTransitionError('stale-status');
+        if (expected === next) return { outcome: 'unchanged', record: current } as const;
+        const record = transitionCompanyStatus(current, next, at, TEST_TAX_ID_POLICY);
+        companies.set(id, record);
+        return { outcome: 'applied', previous: expected, record } as const;
+      }),
+  };
+
+  const branchLifecycle: BranchLifecycle = {
+    changeStatus: (context, request) =>
+      settle(() => {
+        assertTenantContext(context);
+        const id = parseBranchId(request.id, 'id');
+        const expected = parseOneOf(request.expected, BRANCH_STATUSES, 'expected');
+        const next = parseOneOf(request.next, BRANCH_STATUSES, 'next');
+        const at = parseInstant(request.at);
+        const current = branchInTenant(context, id);
+        if (!current) throw new RecordNotFoundError('Branch');
+        if (current.status !== expected) throw new LifecycleTransitionError('stale-status');
+        if (expected === next) return { outcome: 'unchanged', record: current } as const;
+        const company = companyInTenant(context, current.companyId);
+        if (!company) throw new RecordNotFoundError('Company');
+        const record = transitionBranchStatus(current, next, at, company.status);
+        branches.set(id, record);
+        return { outcome: 'applied', previous: expected, record } as const;
+      }),
+  };
+
+  return {
+    branches: branchRepository,
+    companies: companyRepository,
+    lifecycle: { branches: branchLifecycle, companies: companyLifecycle },
+  };
 };

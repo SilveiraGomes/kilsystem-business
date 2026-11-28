@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 
 import {
   DomainValidationError,
+  LifecycleTransitionError,
   RecordConflictError,
   RecordNotFoundError,
   TenantContextError,
@@ -17,6 +18,7 @@ import { PersistenceError } from './errors.js';
 
 const DOMAIN_ERRORS = [
   DomainValidationError,
+  LifecycleTransitionError,
   PersistenceError,
   RecordConflictError,
   RecordNotFoundError,

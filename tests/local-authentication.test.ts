@@ -32,6 +32,7 @@ import {
   throttleKeyFor,
 } from '../services/local-api/src/authentication/throttle-policy';
 import { LocalServiceStateError } from '../services/local-api/src/local-service';
+import { persistCompany, testLifecycle } from './support/company-lifecycle';
 import {
   createTestClock,
   deferred,
@@ -46,6 +47,7 @@ import { newCompanyMembership, newUser, uniqueUsername } from './support/identit
 import {
   createServiceUnderTest,
   inspectDatabase,
+  lifecycleOf,
   REPOSITORY_ROOT,
   serviceConfig,
   type ServiceTestDependencies,
@@ -257,7 +259,7 @@ describe('Local authentication (E1.07-B)', () => {
     it('grants no company access and cannot be forged', async () => {
       const harness = await startedService();
       const company = newCompany();
-      await harness.service.companies.create(contextFor(company.tenantId), company);
+      await persistCompany(harness.service.companies, lifecycleOf(harness), company);
       const user = await provision(harness);
 
       const result = await harness.service.authentication.authenticate(user.username, TEST_PASSWORD);
@@ -704,7 +706,7 @@ describe('Local authentication (E1.07-B)', () => {
       const harness = await startedService();
       const company = newCompany();
       const context = contextFor(company.tenantId);
-      await harness.service.companies.create(context, company);
+      await persistCompany(harness.service.companies, lifecycleOf(harness), company, context);
       const input = administrator();
       await harness.service.identityProvisioning.installation.initialise(input, TEST_PASSWORD);
 
@@ -770,7 +772,7 @@ describe('Local authentication (E1.07-B)', () => {
       const company = newCompany();
       const context = contextFor(company.tenantId);
       const tenant = createSqliteTenantPersistence(legacy);
-      await tenant.companies.create(context, company);
+      await persistCompany(tenant.companies, testLifecycle(legacy), company, context);
       await tenant.branches.create(context, createBranch(branchInput(company)));
       const user = newUser();
       await createSqliteUserDirectory(legacy).create(user);

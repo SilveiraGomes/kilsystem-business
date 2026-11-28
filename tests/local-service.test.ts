@@ -24,9 +24,11 @@ import {
 } from '../services/local-api/src/local-service';
 import { createJsonLogger } from '../services/local-api/src/logger';
 import { resolveProtectedDirectories } from '../services/local-api/src/protected-directories';
+import { persistCompany } from './support/company-lifecycle';
 import { branchInput, contextFor, newCompany, UPDATED_AT } from './support/fixtures';
 import {
   createServiceUnderTest,
+  lifecycleOf,
   PROTECTED_DIRECTORIES,
   REPOSITORY_ROOT,
   serviceConfig,
@@ -670,10 +672,12 @@ describe('Local service lifecycle (E1.05)', () => {
       const company = newCompany();
       const context = contextFor(company.tenantId);
       const branch = createBranch(branchInput(company, { code: 'SEDE', sectorType: 'FUEL_STATION' }));
+      // Migração 11: a transacção cria o rascunho e o estabelecimento; a activação é uma transição do canal.
       first.service.transaction(({ branches, companies }) => {
-        companies.create(context, company);
+        companies.create(context, newCompany({ ...company, status: 'DRAFT' }));
         branches.create(context, branch);
       });
+      await lifecycleOf(first).companies.changeStatus(context, { at: company.updatedAt, expected: 'DRAFT', id: company.id, next: 'ACTIVE' });
       await first.service.stop();
 
       await first.service.start();
@@ -690,8 +694,8 @@ describe('Local service lifecycle (E1.05)', () => {
       await harness.service.start();
       const companyA = newCompany();
       const companyB = newCompany();
-      await harness.service.companies.create(contextFor(companyA.tenantId), companyA);
-      await harness.service.companies.create(contextFor(companyB.tenantId), companyB);
+      await persistCompany(harness.service.companies, lifecycleOf(harness), companyA);
+      await persistCompany(harness.service.companies, lifecycleOf(harness), companyB);
 
       const contextB = contextFor(companyB.tenantId);
       await expect(harness.service.companies.findById(contextB, companyA.id)).resolves.toBeUndefined();
@@ -803,7 +807,7 @@ describe('Local service lifecycle (E1.05)', () => {
       const harness = newService();
       await harness.service.start();
       const company = newCompany({ legalName: 'Empresa Sigilosa, Lda.', nif: 'NIF-TESTE-7777' });
-      await harness.service.companies.create(contextFor(company.tenantId), company);
+      await persistCompany(harness.service.companies, lifecycleOf(harness), company);
       await harness.service.stop();
       const output = harness.lines.join('\n');
 

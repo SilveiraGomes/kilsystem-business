@@ -25,10 +25,17 @@ import {
   type UserId,
 } from '../packages/shared-types/src/index';
 import { LocalServiceStartupError, LocalServiceStateError } from '../services/local-api/src/local-service';
+import { persistCompany, testLifecycle } from './support/company-lifecycle';
 import { runThenCleanUp } from './support/cleanup-after';
 import { branchInput, contextFor, CREATED_AT, newCompany, newId } from './support/fixtures';
 import { newBranchMembership, newCompanyMembership, newUser } from './support/identity-fixtures';
-import { createServiceUnderTest, REPOSITORY_ROOT, serviceConfig, type ServiceUnderTest } from './support/local-service-harness';
+import {
+  createServiceUnderTest,
+  lifecycleOf,
+  REPOSITORY_ROOT,
+  serviceConfig,
+  type ServiceUnderTest,
+} from './support/local-service-harness';
 import { stopServicesThenDispose } from './support/service-cleanup';
 import { createTemporaryDatabase, type TemporaryDatabase } from './support/sqlite-harness';
 
@@ -78,8 +85,9 @@ const createLegacyDatabase = async (temporary: TemporaryDatabase) => {
   const branchA2 = createBranch(branchInput(companyA, { code: 'A-02', sectorType: 'PHARMACY' }));
   const branchB1 = createBranch(branchInput(companyB, { code: 'B-01' }));
   const tenant = createSqliteTenantPersistence(legacy);
-  await tenant.companies.create(contextFor(companyA.tenantId), companyA);
-  await tenant.companies.create(contextFor(companyB.tenantId), companyB);
+  const lifecycle = testLifecycle(legacy);
+  await persistCompany(tenant.companies, lifecycle, companyA);
+  await persistCompany(tenant.companies, lifecycle, companyB);
   for (const branch of [branchA1, branchA2]) await tenant.branches.create(contextFor(companyA.tenantId), branch);
   await tenant.branches.create(contextFor(companyB.tenantId), branchB1);
   const snapshot = { branches: rows(legacy, 'branches'), companies: rows(legacy, 'companies') };
@@ -113,7 +121,7 @@ describe('Identity persistence (E1.07-A)', () => {
     const context = contextFor(company.tenantId);
     const north = createBranch(branchInput(company, { code: 'NORTE' }));
     const south = createBranch(branchInput(company, { code: 'SUL' }));
-    await tenant.companies.create(context, company);
+    await persistCompany(tenant.companies, testLifecycle(database), company, context);
     for (const branch of [north, south]) await tenant.branches.create(context, branch);
     const user = newUser();
     await users.create(user);
@@ -340,7 +348,7 @@ describe('Identity persistence (E1.07-A)', () => {
       const database = migratedDatabase();
       const { company, user } = await seeded(database);
       const other = newCompany();
-      await createSqliteTenantPersistence(database).companies.create(contextFor(other.tenantId), other);
+      await persistCompany(createSqliteTenantPersistence(database).companies, testLifecycle(database), other);
 
       expectConstraint(() =>
         insertMembership(database, { company_id: other.id, tenant_id: company.tenantId, user_id: user.id }),
@@ -367,7 +375,7 @@ describe('Identity persistence (E1.07-A)', () => {
       const other = newCompany();
       const foreign = createBranch(branchInput(other));
       const tenant = createSqliteTenantPersistence(database);
-      await tenant.companies.create(contextFor(other.tenantId), other);
+      await persistCompany(tenant.companies, testLifecycle(database), other);
       await tenant.branches.create(contextFor(other.tenantId), foreign);
       const base = {
         branch_id: north.id,
@@ -614,7 +622,7 @@ describe('Identity persistence (E1.07-A)', () => {
         const company = newCompany();
         const context = contextFor(company.tenantId);
         const user = newUser();
-        await first.service.companies.create(context, company);
+        await persistCompany(first.service.companies, lifecycleOf(first), company, context);
         await first.service.identityProvisioning.users.create(user);
         await first.service.companyMemberships.create(context, newCompanyMembership(user, company));
         await first.service.stop();

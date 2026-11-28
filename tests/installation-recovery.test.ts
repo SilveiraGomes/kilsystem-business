@@ -13,6 +13,7 @@ import {
   type OpenSqliteOptions,
   type SqliteDatabase,
 } from '../packages/database/src/index';
+import { persistCompany } from './support/company-lifecycle';
 import { contextFor, newCompany, newId } from './support/fixtures';
 import { newCompanyMembership, newUser, uniqueUsername } from './support/identity-fixtures';
 import {
@@ -26,6 +27,7 @@ import {
 import {
   createServiceUnderTest,
   inspectDatabase,
+  lifecycleOf,
   PROTECTED_DIRECTORIES,
   REPOSITORY_ROOT,
   serviceConfig,
@@ -323,7 +325,7 @@ describe('E1.07-D3-R1 installation recovery of the initial administrator', () =>
       const before = { rows: rows(database, AUTHORITY_TABLES), tables: tables() };
 
       // E1.07-D3-PD78-C1: a migração 10 fica também pendente; aplica-se só até à 9, para a verificar isoladamente.
-      expect(inspectMigrations(database)).toMatchObject({ pendingVersions: [9, 10] });
+      expect(inspectMigrations(database)).toMatchObject({ pendingVersions: [9, 10, 11] });
       expect(runMigrations(database, MIGRATIONS.slice(0, 9))).toEqual({ applied: [9], currentVersion: 9 });
       expect(rows(database, AUTHORITY_TABLES)).toEqual(before.rows);
       expect(tables()).toEqual([...before.tables, ...RECOVERY_TABLES].sort());
@@ -568,7 +570,7 @@ describe('E1.07-D3-R1 installation recovery of the initial administrator', () =>
       await service.identityProvisioning.users.create(other);
       const company = newCompany();
       const context = contextFor(company.tenantId);
-      await service.companies.create(context, company);
+      await persistCompany(service.companies, lifecycleOf(installation.harness), company, context);
       await service.companyMemberships.create(context, newCompanyMembership(other, company));
       const code = await issue(installation);
       const anchor = await service.identityProvisioning.installation.verifyAnchor();

@@ -9,7 +9,9 @@ import {
   type LocalServiceDependencies,
 } from '../../services/local-api/src/local-service';
 import { createJsonLogger } from '../../services/local-api/src/logger';
+import type { LifecycleChannel } from '../../packages/shared-types/src/index';
 import type { AuthorizationRepositoryHarness } from './authorization-repository-contract';
+import { testLifecycle } from './company-lifecycle';
 import type { IdentityRepositoryHarness } from './membership-repository-contract';
 import { stopServicesThenDisposeNow } from './service-cleanup';
 import { createTemporaryDatabase } from './sqlite-harness';
@@ -131,6 +133,24 @@ export const createServiceUnderTest = (
   };
 };
 
+/**
+ * Canal de ciclo de vida SÓ DE TESTE sobre a ligação do próprio serviço em `READY` (RV-C2PM-01): o serviço
+ * não expõe transições de estado (DP-C2P-06), mas as suites de contrato precisam de levar empresas e
+ * estabelecimentos a cada estado. Não alarga a fachada do serviço.
+ */
+const serviceLifecycle = (filename: string): LifecycleChannel => {
+  const connection = liveServiceConnection(filename);
+  if (connection === undefined) throw new Error('O serviço em teste não detém a base indicada.');
+  return testLifecycle(connection);
+};
+
+/** O mesmo canal só de teste, sobre a ligação aberta mais recente de um serviço em teste. */
+export const lifecycleOf = (underTest: ServiceUnderTest): LifecycleChannel => {
+  const connection = [...underTest.connections].reverse().find((candidate) => candidate.open);
+  if (connection === undefined) throw new Error('O serviço em teste não tem uma ligação aberta.');
+  return testLifecycle(connection);
+};
+
 /** Suite de contrato através do serviço local em `READY`, sobre base temporária. */
 export const createLocalServiceHarness = async (): Promise<TenantRepositoryHarness> => {
   const temporary = createTemporaryDatabase();
@@ -142,6 +162,7 @@ export const createLocalServiceHarness = async (): Promise<TenantRepositoryHarne
     companies: service.companies,
     // PD87-C2 (PD-57): a base só é apagada depois de parar o serviço e confirmar as ligações fechadas.
     dispose: () => stopServicesThenDisposeNow([harness], temporary),
+    lifecycle: serviceLifecycle(temporary.filename),
   };
 };
 
@@ -158,6 +179,7 @@ export const createLocalServiceIdentityHarness = async (): Promise<IdentityRepos
     companyMemberships: service.companyMemberships,
     // PD87-C2 (PD-57): a base só é apagada depois de parar o serviço e confirmar as ligações fechadas.
     dispose: () => stopServicesThenDisposeNow([harness], temporary),
+    lifecycle: serviceLifecycle(temporary.filename),
     scopes: service.membershipScopes,
     users: service.identityProvisioning.users,
   };
@@ -179,6 +201,7 @@ export const createLocalServiceAuthorizationHarness = async (): Promise<Authoriz
     // PD87-C2 (PD-57): a base só é apagada depois de parar o serviço e confirmar as ligações fechadas.
     dispose: () => stopServicesThenDisposeNow([harness], temporary),
     evaluator: rbac.domainEvaluator,
+    lifecycle: serviceLifecycle(temporary.filename),
     roleAssignments: rbac.roleAssignments,
     rolePermissions: rbac.rolePermissions,
     roles: rbac.roles,

@@ -11,6 +11,7 @@ import {
 } from '../../packages/database/src/index';
 import { createInternalDomainAuthorizationEvaluator } from '../../services/local-api/src/authorization/domain-authorization-engine';
 import type { AuthorizationRepositoryHarness } from './authorization-repository-contract';
+import { testLifecycle } from './company-lifecycle';
 import type { IdentityRepositoryHarness } from './membership-repository-contract';
 import { createTestDirectory, removeTestDirectory } from './temporary-directories';
 import type { TenantRepositoryHarness } from './tenant-repository-contract';
@@ -53,7 +54,7 @@ export const createSqliteHarness = (): TenantRepositoryHarness => {
   const connection = temporary.open();
   runMigrations(connection);
   const { branches, companies } = createSqliteTenantPersistence(connection);
-  return { branches, companies, dispose: temporary.dispose };
+  return { branches, companies, dispose: temporary.dispose, lifecycle: testLifecycle(connection) };
 };
 
 /** Identidades e associações sobre SQLite real em ficheiro temporário (E1.07-A). */
@@ -69,6 +70,7 @@ export const createSqliteIdentityHarness = (): IdentityRepositoryHarness => {
     companies,
     companyMemberships,
     dispose: temporary.dispose,
+    lifecycle: testLifecycle(connection),
     scopes,
     users: createSqliteUserDirectory(connection),
   };
@@ -90,6 +92,7 @@ export const createSqliteAuthorizationHarness = (): AuthorizationRepositoryHarne
     diagnostics: authorization.diagnostics,
     dispose: temporary.dispose,
     evaluator: createInternalDomainAuthorizationEvaluator(authorization.readCompanyAuthorizationFacts),
+    lifecycle: testLifecycle(connection),
     roleAssignments: authorization.roleAssignments,
     rolePermissions: authorization.rolePermissions,
     roles: authorization.roles,

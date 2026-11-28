@@ -20,12 +20,14 @@ import {
   type CompanyMembership,
   type CompanyMembershipRepository,
   type CompanyRepository,
+  type LifecycleChannel,
   type MembershipScopeReader,
   type TenantContext,
   type User,
   type UserDirectory,
   type UserId,
 } from '../../packages/shared-types/src/index';
+import { changeBranchStatus, persistCompany } from './company-lifecycle';
 import { branchInput, contextFor, newCompany, newId, UPDATED_AT } from './fixtures';
 import { newBranchMembership, newCompanyMembership, newUser, userInput } from './identity-fixtures';
 
@@ -37,6 +39,8 @@ export interface IdentityRepositories {
   readonly companyMemberships: CompanyMembershipRepository;
   readonly branchMemberships: BranchMembershipRepository;
   readonly scopes: MembershipScopeReader;
+  /** Canal interno de ciclo de vida (migração 11), só para levar registos a cada estado. */
+  readonly lifecycle: LifecycleChannel;
 }
 
 export interface IdentityRepositoryHarness extends IdentityRepositories {
@@ -70,8 +74,8 @@ const seed = async (repositories: IdentityRepositories): Promise<Scenario> => {
   const northA = createBranch(branchInput(companyA, { code: 'A-NORTE', sectorType: 'PHARMACY' }));
   const southA = createBranch(branchInput(companyA, { code: 'A-SUL', sectorType: 'RESTAURANT' }));
   const storeB = createBranch(branchInput(companyB, { code: 'B-LOJA' }));
-  await repositories.companies.create(contextA, companyA);
-  await repositories.companies.create(contextB, companyB);
+  await persistCompany(repositories.companies, repositories.lifecycle, companyA, contextA);
+  await persistCompany(repositories.companies, repositories.lifecycle, companyB, contextB);
   for (const branch of [northA, southA]) await repositories.branches.create(contextA, branch);
   await repositories.branches.create(contextB, storeB);
 
@@ -426,7 +430,12 @@ export const describeIdentityRepositoryContract = (
       });
 
       it('does not consider an inactive branch a valid scope', async () => {
-        await repositories.branches.update(s.contextA, deactivateBranch(s.northA, UPDATED_AT));
+        // Migração 11: o `update` comum não muda o estado; a desactivação passa pelo canal de ciclo de vida.
+        await expect(repositories.branches.update(s.contextA, deactivateBranch(s.northA, UPDATED_AT))).rejects.toMatchObject({
+          reason: 'status-mismatch',
+        });
+        await expect(evaluate(s.contextA, s.carol.id)).resolves.toMatchObject({ branchIds: [s.northA.id] });
+        await changeBranchStatus(repositories.lifecycle, s.northA, 'INACTIVE', UPDATED_AT, s.contextA);
 
         await expect(evaluate(s.contextA, s.carol.id)).resolves.toMatchObject({ branchIds: [], eligible: true });
         await expect(evaluate(s.contextA, s.alice.id)).resolves.toMatchObject({ branchIds: [s.southA.id] });

@@ -65,13 +65,52 @@ export type RecordConflictReason =
   | 'recovery-code-changed'
   | 'duplicate-role-code'
   | 'duplicate-role-permission'
-  | 'duplicate-role-assignment';
+  | 'duplicate-role-assignment'
+  /** Empresa criada fora de `DRAFT` (migração 11, DP-C2P-02). */
+  | 'company-not-draft'
+  /** Estabelecimento criado numa empresa fora de `DRAFT`/`ACTIVE` (migração 11, DP-PD78-08). */
+  | 'company-not-open'
+  /**
+   * `update` com um estado diferente do guardado (migração 11): cópia obsoleta ou tentativa de
+   * transição. O estado só muda pelo canal interno de ciclo de vida, com o estado esperado.
+   */
+  | 'status-mismatch';
 
 export class RecordConflictError extends Error {
   override readonly name = 'RecordConflictError';
 
   constructor(readonly reason: RecordConflictReason) {
     super(`Operação recusada por conflito: ${reason}.`);
+  }
+}
+
+/**
+ * Motivos tipados de recusa de uma transição de estado pelo canal interno de ciclo de vida
+ * (migração 11, E1.07-D3-PD78-C2). Uma falha de concorrência nunca é reportada como transição
+ * proibida: o estado esperado é comparado antes da tabela de transições.
+ */
+export type LifecycleTransitionErrorReason =
+  /** O estado guardado, lido na transacção de escrita, difere do estado esperado. */
+  | 'stale-status'
+  /** A escrita não obteve o bloqueio (`SQLITE_BUSY`) ou não alterou a linha esperada. */
+  | 'concurrent-change'
+  /** Instante inválido ou anterior a `createdAt`. */
+  | 'invalid-instant'
+  /** O par (estado esperado, estado seguinte) não está na tabela de transições. */
+  | 'transition-not-allowed'
+  /** Reactivação de um estabelecimento com a empresa fora de `DRAFT`/`ACTIVE`. */
+  | 'company-not-open'
+  /** Entrada em `ACTIVE` recusada pela `TaxIdPolicy` (sem regra, NIF inválido ou política inválida). */
+  | 'tax-id-policy-failed';
+
+export class LifecycleTransitionError extends Error {
+  override readonly name = 'LifecycleTransitionError';
+
+  constructor(
+    readonly reason: LifecycleTransitionErrorReason,
+    options?: { readonly cause?: unknown },
+  ) {
+    super(`Transição de estado recusada: ${reason}.`, options);
   }
 }
 

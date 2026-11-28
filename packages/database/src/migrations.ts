@@ -1091,6 +1091,200 @@ BEGIN
 END;
 `;
 
+// E1.07-D3-PD78-C2 (D-259, D-260): ciclo de vida empresarial, sobre o esboço sondado da C2-P (Anexo A,
+// variante completa) com as correcções aprovadas:
+// - empresas criadas só em DRAFT; sete transições; nenhuma volta a DRAFT (por isso a jurisdição fica
+//   fixa ao sair de DRAFT, RV-PD78PM-01); NIF definido preservado fora de DRAFT (D-055, DP-C2P-04);
+// - estabelecimentos criados e reactivados só com a empresa DRAFT ou ACTIVE; desactivação livre;
+//   nenhuma transição da empresa altera estabelecimentos (sem cascata);
+// - histórico estrutural escrito só por triggers (CREATED, TRANSITION) e BASELINE para as linhas
+//   existentes, sem actor; inserção directa, alteração e eliminação recusadas. Sem guardas de rowid
+//   nas tabelas de histórico (DP-C2P-07): a guarda de estado recusa qualquer inserção directa antes
+//   delas. As cláusulas de sequência e de tenant da guarda são redundantes com a de estado e ficam
+//   como defesa em profundidade (RV-C2PM-03, RV-C2PM-10).
+// A validação fiscal (TaxIdPolicy) não é executável no SQLite: existe só no canal de ciclo de vida.
+// Só acrescenta tabelas, índices, a linha de base e triggers; não altera tabelas, dados existentes
+// nem as migrações 1 a 10. Fronteira (D-209): quem escreve SQL escolhe o updated_at (logo o
+// occurred_at) e pode percorrer transições permitidas, mas não sem deixar o evento.
+const V11_COMPANY_AND_BRANCH_LIFECYCLE = `
+CREATE TABLE company_status_events (
+  sequence INTEGER NOT NULL UNIQUE CHECK (sequence >= 1),
+  tenant_id TEXT NOT NULL,
+  company_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('BASELINE', 'CREATED', 'TRANSITION')),
+  previous_status TEXT CHECK (previous_status IS NULL OR previous_status IN ('DRAFT', 'ACTIVE', 'SUSPENDED', 'INACTIVE')),
+  new_status TEXT NOT NULL CHECK (new_status IN ('DRAFT', 'ACTIVE', 'SUSPENDED', 'INACTIVE')),
+  occurred_at TEXT NOT NULL,
+  CONSTRAINT company_status_events_previous CHECK ((kind = 'TRANSITION') = (previous_status IS NOT NULL)),
+  CONSTRAINT company_status_events_change CHECK (previous_status IS NULL OR previous_status <> new_status),
+  CONSTRAINT company_status_events_company_fk FOREIGN KEY (company_id, tenant_id)
+    REFERENCES companies (id, tenant_id) ON UPDATE RESTRICT ON DELETE RESTRICT
+) STRICT;
+
+CREATE INDEX company_status_events_company_idx ON company_status_events (company_id, sequence);
+
+CREATE TABLE branch_status_events (
+  sequence INTEGER NOT NULL UNIQUE CHECK (sequence >= 1),
+  tenant_id TEXT NOT NULL,
+  company_id TEXT NOT NULL,
+  branch_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('BASELINE', 'CREATED', 'TRANSITION')),
+  previous_status TEXT CHECK (previous_status IS NULL OR previous_status IN ('ACTIVE', 'INACTIVE')),
+  new_status TEXT NOT NULL CHECK (new_status IN ('ACTIVE', 'INACTIVE')),
+  occurred_at TEXT NOT NULL,
+  CONSTRAINT branch_status_events_previous CHECK ((kind = 'TRANSITION') = (previous_status IS NOT NULL)),
+  CONSTRAINT branch_status_events_change CHECK (previous_status IS NULL OR previous_status <> new_status),
+  CONSTRAINT branch_status_events_branch_fk FOREIGN KEY (branch_id, tenant_id, company_id)
+    REFERENCES branches (id, tenant_id, company_id) ON UPDATE RESTRICT ON DELETE RESTRICT
+) STRICT;
+
+CREATE INDEX branch_status_events_branch_idx ON branch_status_events (branch_id, sequence);
+
+INSERT INTO company_status_events (sequence, tenant_id, company_id, kind, previous_status, new_status, occurred_at)
+SELECT row_number() OVER (ORDER BY rowid), tenant_id, id, 'BASELINE', NULL, status, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+FROM companies;
+
+INSERT INTO branch_status_events (sequence, tenant_id, company_id, branch_id, kind, previous_status, new_status, occurred_at)
+SELECT row_number() OVER (ORDER BY rowid), tenant_id, company_id, id, 'BASELINE', NULL, status, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+FROM branches;
+
+CREATE TRIGGER companies_created_as_draft
+BEFORE INSERT ON companies
+WHEN NEW.status IS NOT 'DRAFT'
+BEGIN
+  SELECT RAISE(ABORT, 'constraint failed: companies are created as DRAFT');
+END;
+
+CREATE TRIGGER companies_status_transition_allowed
+BEFORE UPDATE OF status ON companies
+WHEN NEW.status IS NOT OLD.status AND NOT (
+  (OLD.status = 'DRAFT' AND NEW.status IN ('ACTIVE', 'INACTIVE'))
+  OR (OLD.status = 'ACTIVE' AND NEW.status IN ('SUSPENDED', 'INACTIVE'))
+  OR (OLD.status = 'SUSPENDED' AND NEW.status IN ('ACTIVE', 'INACTIVE'))
+  OR (OLD.status = 'INACTIVE' AND NEW.status = 'ACTIVE')
+)
+BEGIN
+  SELECT RAISE(ABORT, 'constraint failed: companies status transition is not allowed');
+END;
+
+CREATE TRIGGER companies_jurisdiction_fixed_after_draft
+BEFORE UPDATE OF jurisdiction ON companies
+WHEN NEW.jurisdiction IS NOT OLD.jurisdiction AND OLD.status IS NOT 'DRAFT'
+BEGIN
+  SELECT RAISE(ABORT, 'constraint failed: companies jurisdiction is fixed after DRAFT');
+END;
+
+CREATE TRIGGER companies_nif_preserved_after_draft
+BEFORE UPDATE OF nif ON companies
+WHEN OLD.status IS NOT 'DRAFT' AND OLD.nif IS NOT NULL AND NEW.nif IS NOT OLD.nif
+BEGIN
+  SELECT RAISE(ABORT, 'constraint failed: companies nif is preserved after DRAFT');
+END;
+
+CREATE TRIGGER branches_created_in_open_company
+BEFORE INSERT ON branches
+WHEN NOT EXISTS (
+  SELECT 1 FROM companies WHERE id = NEW.company_id AND tenant_id = NEW.tenant_id AND status IN ('DRAFT', 'ACTIVE')
+)
+BEGIN
+  SELECT RAISE(ABORT, 'constraint failed: branches are created only in DRAFT or ACTIVE companies');
+END;
+
+CREATE TRIGGER branches_reactivated_in_open_company
+BEFORE UPDATE OF status ON branches
+WHEN OLD.status = 'INACTIVE' AND NEW.status = 'ACTIVE' AND NOT EXISTS (
+  SELECT 1 FROM companies WHERE id = NEW.company_id AND tenant_id = NEW.tenant_id AND status IN ('DRAFT', 'ACTIVE')
+)
+BEGIN
+  SELECT RAISE(ABORT, 'constraint failed: branches are reactivated only in DRAFT or ACTIVE companies');
+END;
+
+CREATE TRIGGER companies_status_event_on_insert
+AFTER INSERT ON companies
+BEGIN
+  INSERT INTO company_status_events (sequence, tenant_id, company_id, kind, previous_status, new_status, occurred_at)
+  VALUES ((SELECT coalesce(max(sequence), 0) + 1 FROM company_status_events), NEW.tenant_id, NEW.id, 'CREATED', NULL, NEW.status, NEW.created_at);
+END;
+
+CREATE TRIGGER companies_status_event_on_transition
+AFTER UPDATE OF status ON companies
+WHEN NEW.status IS NOT OLD.status
+BEGIN
+  INSERT INTO company_status_events (sequence, tenant_id, company_id, kind, previous_status, new_status, occurred_at)
+  VALUES ((SELECT coalesce(max(sequence), 0) + 1 FROM company_status_events), NEW.tenant_id, NEW.id, 'TRANSITION', OLD.status, NEW.status, NEW.updated_at);
+END;
+
+CREATE TRIGGER branches_status_event_on_insert
+AFTER INSERT ON branches
+BEGIN
+  INSERT INTO branch_status_events (sequence, tenant_id, company_id, branch_id, kind, previous_status, new_status, occurred_at)
+  VALUES ((SELECT coalesce(max(sequence), 0) + 1 FROM branch_status_events), NEW.tenant_id, NEW.company_id, NEW.id, 'CREATED', NULL, NEW.status, NEW.created_at);
+END;
+
+CREATE TRIGGER branches_status_event_on_transition
+AFTER UPDATE OF status ON branches
+WHEN NEW.status IS NOT OLD.status
+BEGIN
+  INSERT INTO branch_status_events (sequence, tenant_id, company_id, branch_id, kind, previous_status, new_status, occurred_at)
+  VALUES ((SELECT coalesce(max(sequence), 0) + 1 FROM branch_status_events), NEW.tenant_id, NEW.company_id, NEW.id, 'TRANSITION', OLD.status, NEW.status, NEW.updated_at);
+END;
+
+CREATE TRIGGER company_status_events_insert_matches_company
+BEFORE INSERT ON company_status_events
+WHEN NEW.kind = 'BASELINE'
+  OR NEW.sequence IS NOT (SELECT coalesce(max(sequence), 0) + 1 FROM company_status_events)
+  OR NOT EXISTS (
+    SELECT 1 FROM companies WHERE id = NEW.company_id AND tenant_id = NEW.tenant_id AND status = NEW.new_status
+  )
+  OR (NEW.kind = 'CREATED' AND EXISTS (SELECT 1 FROM company_status_events WHERE company_id = NEW.company_id))
+  OR (NEW.kind = 'TRANSITION' AND NEW.previous_status IS NOT (
+    SELECT new_status FROM company_status_events WHERE company_id = NEW.company_id ORDER BY sequence DESC LIMIT 1
+  ))
+BEGIN
+  SELECT RAISE(ABORT, 'constraint failed: company_status_events only records the current company status');
+END;
+
+CREATE TRIGGER company_status_events_immutable
+BEFORE UPDATE ON company_status_events
+BEGIN
+  SELECT RAISE(ABORT, 'constraint failed: company_status_events are immutable');
+END;
+
+CREATE TRIGGER company_status_events_never_deleted
+BEFORE DELETE ON company_status_events
+BEGIN
+  SELECT RAISE(ABORT, 'constraint failed: company_status_events are never deleted');
+END;
+
+CREATE TRIGGER branch_status_events_insert_matches_branch
+BEFORE INSERT ON branch_status_events
+WHEN NEW.kind = 'BASELINE'
+  OR NEW.sequence IS NOT (SELECT coalesce(max(sequence), 0) + 1 FROM branch_status_events)
+  OR NOT EXISTS (
+    SELECT 1 FROM branches
+    WHERE id = NEW.branch_id AND tenant_id = NEW.tenant_id AND company_id = NEW.company_id AND status = NEW.new_status
+  )
+  OR (NEW.kind = 'CREATED' AND EXISTS (SELECT 1 FROM branch_status_events WHERE branch_id = NEW.branch_id))
+  OR (NEW.kind = 'TRANSITION' AND NEW.previous_status IS NOT (
+    SELECT new_status FROM branch_status_events WHERE branch_id = NEW.branch_id ORDER BY sequence DESC LIMIT 1
+  ))
+BEGIN
+  SELECT RAISE(ABORT, 'constraint failed: branch_status_events only records the current branch status');
+END;
+
+CREATE TRIGGER branch_status_events_immutable
+BEFORE UPDATE ON branch_status_events
+BEGIN
+  SELECT RAISE(ABORT, 'constraint failed: branch_status_events are immutable');
+END;
+
+CREATE TRIGGER branch_status_events_never_deleted
+BEFORE DELETE ON branch_status_events
+BEGIN
+  SELECT RAISE(ABORT, 'constraint failed: branch_status_events are never deleted');
+END;
+`;
+
 export const MIGRATIONS: readonly Migration[] = Object.freeze([
   Object.freeze({ name: 'create_companies_and_branches', sql: V1_COMPANIES_AND_BRANCHES, version: 1 }),
   Object.freeze({ name: 'create_users_and_memberships', sql: V2_USERS_AND_MEMBERSHIPS, version: 2 }),
@@ -1110,6 +1304,7 @@ export const MIGRATIONS: readonly Migration[] = Object.freeze([
     sql: V10_PROTECT_COMPANY_AND_BRANCH_IDENTITIES,
     version: 10,
   }),
+  Object.freeze({ name: 'company_and_branch_lifecycle', sql: V11_COMPANY_AND_BRANCH_LIFECYCLE, version: 11 }),
 ]);
 
 export const migrationChecksum = (migration: Migration): string =>

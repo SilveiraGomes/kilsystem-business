@@ -24,9 +24,16 @@ import {
   type CompanyMembership,
   type User,
 } from '../packages/shared-types/src/index';
+import { changeBranchStatus, changeCompanyStatus, persistCompany, testLifecycle } from './support/company-lifecycle';
 import { branchInput, contextFor, CREATED_AT, newCompany, newId, UPDATED_AT } from './support/fixtures';
 import { newBranchMembership, newCompanyMembership, newUser } from './support/identity-fixtures';
-import { createServiceUnderTest, inspectDatabase, serviceConfig, type ServiceUnderTest } from './support/local-service-harness';
+import {
+  createServiceUnderTest,
+  inspectDatabase,
+  liveServiceConnection,
+  serviceConfig,
+  type ServiceUnderTest,
+} from './support/local-service-harness';
 import { stopServicesThenDisposeNow } from './support/service-cleanup';
 import { createTemporaryDatabase, type TemporaryDatabase } from './support/sqlite-harness';
 
@@ -66,6 +73,8 @@ const MIGRATION_10_TRIGGERS = [
 ];
 
 const MIGRATED_TO_9 = MIGRATIONS.slice(0, 9);
+/** E1.07-D3-PD78-C2: os testes que descrevem só a migração 10 fixam-na como alvo; a 11 tem testes próprios. */
+const MIGRATED_TO_10 = MIGRATIONS.slice(0, 10);
 
 const CONFIGURATIONS = [
   { foreignKeys: true, label: 'foreign_keys ON, recursive_triggers OFF', recursiveTriggers: false },
@@ -130,7 +139,9 @@ const seed = async (database: SqliteDatabase): Promise<Seed> => {
   const company = newCompany({ legalName: 'Empresa Norte, Lda.' });
   const draft = newCompany({ legalName: 'Rascunho, Lda.', nif: undefined, status: 'DRAFT' });
   const other = newCompany({ legalName: 'Outra Empresa, Lda.' });
-  for (const each of [company, draft, other]) await tenant.companies.create(contextFor(each.tenantId), each);
+  // Migração 11: criadas em DRAFT e levadas ao estado pelo canal de ciclo de vida (registos iguais).
+  const lifecycle = testLifecycle(database);
+  for (const each of [company, draft, other]) await persistCompany(tenant.companies, lifecycle, each);
   const context = contextFor(company.tenantId);
   const north = createBranch(branchInput(company, { code: 'N', name: 'Farmácia Norte', sectorType: 'PHARMACY' }));
   const south = createBranch(branchInput(company, { code: 'S', name: 'Restaurante Sul', sectorType: 'RESTAURANT' }));
@@ -439,10 +450,12 @@ const legitimateChanges = (s: Seed): readonly Legitimate[] => [
     },
   ],
   [
-    'company and draft jurisdiction (DP-PD78-05 is not part of migration 10)',
+    // E1.07-D3-PD78-C2: a jurisdição de uma empresa ACTIVE deixou de ser um campo não protegido (DP-PD78-05,
+    // migração 11; recusa coberta em company-lifecycle.test.ts). A de um rascunho continua editável.
+    'draft jurisdiction (DP-PD78-05 fixes it only outside DRAFT, migration 11)',
     (database) => {
-      database.exec(`UPDATE companies SET jurisdiction = 'PT' WHERE id IN ('${s.company.id}', '${s.draft.id}')`);
-      expect([company(database, s.company.id)['jurisdiction'], company(database, s.draft.id)['jurisdiction']]).toEqual(['PT', 'PT']);
+      database.exec(`UPDATE companies SET jurisdiction = 'PT' WHERE id = '${s.draft.id}'`);
+      expect(company(database, s.draft.id)['jurisdiction']).toEqual('PT');
     },
   ],
   [
@@ -474,9 +487,11 @@ interface InactiveSeed extends Seed {
 const seedWithInactiveBranches = async (database: SqliteDatabase): Promise<InactiveSeed> => {
   const s = await seed(database);
   const tenant = createSqliteTenantPersistence(database);
+  const lifecycle = testLifecycle(database);
   const context = contextFor(s.company.tenantId);
-  await tenant.branches.update(context, deactivateBranch(s.north, UPDATED_AT));
-  await tenant.branches.update(context, deactivateBranch(s.south, UPDATED_AT));
+  // Migração 11: a desactivação passa pelo canal de ciclo de vida (o `update` comum recusa-a).
+  await changeBranchStatus(lifecycle, s.north, 'INACTIVE', UPDATED_AT, context);
+  await changeBranchStatus(lifecycle, s.south, 'INACTIVE', UPDATED_AT, context);
   const east = createBranch(branchInput(s.company, { code: 'E', name: 'Loja Este', sectorType: 'SUPERMARKET' }));
   await tenant.branches.create(context, east);
   return { ...s, east };
@@ -667,7 +682,7 @@ describe('E1.07-D3-PD78-C1 company and branch identities (migration 10, PD-78)',
   describe('migration', () => {
     it('[PD78-M01] installs migration 10 on a new database; it only adds triggers and keeps checksums 1-9', () => {
       const { database } = fresh([]);
-      expect(runMigrations(database)).toEqual({ applied: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], currentVersion: 10 });
+      expect(runMigrations(database, MIGRATED_TO_10)).toEqual({ applied: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], currentVersion: 10 });
       expect(MIGRATIONS.slice(0, 9).map(migrationChecksum)).toEqual(PUBLISHED_CHECKSUMS_1_TO_9);
       expect(MIGRATIONS[9]).toMatchObject({ name: 'protect_company_and_branch_identities', version: 10 });
       const sql = MIGRATIONS[9]?.sql ?? '';
@@ -688,10 +703,12 @@ describe('E1.07-D3-PD78-C1 company and branch identities (migration 10, PD-78)',
     it('[PD89-H01] pins the published checksum of migration 10, over its SQL content, and keeps checksums 1-9', () => {
       const latest = MIGRATIONS[9] as (typeof MIGRATIONS)[number];
       const published = [...PUBLISHED_CHECKSUMS_1_TO_9, PUBLISHED_CHECKSUM_10];
-      expect(MIGRATIONS.map(migrationChecksum)).toEqual(published);
+      // E1.07-D3-PD78-C2: a migração 11 acrescenta-se depois; as somas 1-10 continuam as publicadas.
+      expect(MIGRATED_TO_10.map(migrationChecksum)).toEqual(published);
+      expect(MIGRATIONS.slice(0, 10).map(migrationChecksum)).toEqual(published);
       // A soma é a do conteúdo SQL (o que é aplicado e registado), calculada aqui sem o código de execução.
       expect(createHash('sha256').update(latest.sql, 'utf8').digest('hex')).toBe(PUBLISHED_CHECKSUM_10);
-      const { database } = fresh();
+      const { database } = fresh(MIGRATED_TO_10);
       expect(database.prepare('SELECT checksum FROM schema_migrations ORDER BY version').pluck().all()).toEqual(published);
       for (const altered of [`${latest.sql} `, latest.sql.replace('NEW.rowid <= 0', 'NEW.rowid < 0')]) {
         expect(altered).not.toBe(latest.sql);
@@ -703,9 +720,9 @@ describe('E1.07-D3-PD78-C1 company and branch identities (migration 10, PD-78)',
       const { database } = fresh(MIGRATED_TO_9);
       await seed(database);
       const before = { rows: snapshot(database), triggers: triggerNames(database) };
-      expect(inspectMigrations(database)).toMatchObject({ appliedVersions: [1, 2, 3, 4, 5, 6, 7, 8, 9], pendingVersions: [10] });
+      expect(inspectMigrations(database, MIGRATED_TO_10)).toMatchObject({ appliedVersions: [1, 2, 3, 4, 5, 6, 7, 8, 9], pendingVersions: [10] });
 
-      expect(runMigrations(database)).toEqual({ applied: [10], currentVersion: 10 });
+      expect(runMigrations(database, MIGRATED_TO_10)).toEqual({ applied: [10], currentVersion: 10 });
 
       expect(snapshot(database)).toEqual(before.rows);
       expect(triggerNames(database)).toEqual([...before.triggers, ...MIGRATION_10_TRIGGERS].sort());
@@ -714,7 +731,7 @@ describe('E1.07-D3-PD78-C1 company and branch identities (migration 10, PD-78)',
       );
       expect(database.prepare('PRAGMA integrity_check').pluck().get()).toBe('ok');
       expect(database.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
-      expect(runMigrations(database)).toEqual({ applied: [], currentVersion: 10 });
+      expect(runMigrations(database, MIGRATED_TO_10)).toEqual({ applied: [], currentVersion: 10 });
     });
 
     it.each([
@@ -738,8 +755,8 @@ describe('E1.07-D3-PD78-C1 company and branch identities (migration 10, PD-78)',
 
       expect(triggerNames(database)).toEqual(before.triggers);
       expect(snapshot(database)).toEqual(before.rows);
-      expect(inspectMigrations(database)).toMatchObject({ appliedVersions: [1, 2, 3, 4, 5, 6, 7, 8, 9], pendingVersions: [10] });
-      expect(runMigrations(database)).toEqual({ applied: [10], currentVersion: 10 });
+      expect(inspectMigrations(database, MIGRATED_TO_10)).toMatchObject({ appliedVersions: [1, 2, 3, 4, 5, 6, 7, 8, 9], pendingVersions: [10] });
+      expect(runMigrations(database, MIGRATED_TO_10)).toEqual({ applied: [10], currentVersion: 10 });
       expect(triggerNames(database)).toEqual([...before.triggers, ...MIGRATION_10_TRIGGERS].sort());
     });
 
@@ -778,20 +795,25 @@ describe('E1.07-D3-PD78-C1 company and branch identities (migration 10, PD-78)',
       const applying = createServiceUnderTest(serviceConfig(temporary.filename));
       running.push(applying);
       await applying.service.start();
-      expect(applying.service.startupReport).toMatchObject({ appliedMigrations: [10], schemaVersion: 10 });
+      // E1.07-D3-PD78-C2: o serviço aplica todas as pendentes; a 10 continua a ser a primeira aplicada.
+      expect(applying.service.startupReport).toMatchObject({ appliedMigrations: [10, 11], schemaVersion: 11 });
       const { branches, companies } = applying.service;
       const context = contextFor(s.company.tenantId);
       expect('delete' in companies).toBe(false);
       expect('delete' in branches).toBe(false);
       await branches.update(context, createBranch({ ...s.south, code: 'S2', name: 'Restaurante Renomeado', updatedAt: UPDATED_AT }));
-      await branches.update(context, deactivateBranch(s.north, UPDATED_AT));
+      // Migração 11: o `update` comum não desactiva; o canal de teste usa a ligação do próprio serviço.
+      const lifecycle = testLifecycle(liveServiceConnection(temporary.filename) as SqliteDatabase);
+      await expect(branches.update(context, deactivateBranch(s.north, UPDATED_AT))).rejects.toMatchObject({ reason: 'status-mismatch' });
+      await changeBranchStatus(lifecycle, s.north, 'INACTIVE', UPDATED_AT, context);
       await expect(branches.update(context, createBranch({ ...s.south, code: 'N', updatedAt: UPDATED_AT }))).rejects.toMatchObject({
         reason: 'duplicate-branch-code',
       });
       await expect(branches.update(context, createBranch({ ...s.south, sectorType: 'PHARMACY', updatedAt: UPDATED_AT }))).rejects.toMatchObject({
         reason: 'immutable-field',
       });
-      await companies.update(context, deactivateCompany(s.company, UPDATED_AT));
+      await expect(companies.update(context, deactivateCompany(s.company, UPDATED_AT))).rejects.toMatchObject({ reason: 'status-mismatch' });
+      await changeCompanyStatus(lifecycle, s.company, 'INACTIVE', UPDATED_AT, context);
       await expect(companies.create(contextFor(s.company.tenantId), newCompany({ tenantId: s.company.tenantId }))).rejects.toMatchObject({
         reason: 'tenant-already-has-company',
       });
@@ -834,7 +856,7 @@ describe('E1.07-D3-PD78-C1 company and branch identities (migration 10, PD-78)',
       await applying.service.stop();
       expect(fileHash(temporary.filename)).toBe(hashBefore);
       const reopened = temporary.open();
-      expect(inspectMigrations(reopened)).toMatchObject({ pendingVersions: [10] });
+      expect(inspectMigrations(reopened)).toMatchObject({ pendingVersions: [10, 11] });
       reopened.close();
     });
 
@@ -847,7 +869,7 @@ describe('E1.07-D3-PD78-C1 company and branch identities (migration 10, PD-78)',
       const violations = database.prepare('PRAGMA foreign_key_check').all();
       expect(violations).toHaveLength(1);
 
-      expect(runMigrations(database)).toEqual({ applied: [10], currentVersion: 10 });
+      expect(runMigrations(database, MIGRATED_TO_10)).toEqual({ applied: [10], currentVersion: 10 });
 
       expect(database.prepare('PRAGMA foreign_key_check').all()).toEqual(violations);
       expect(() => database.exec(branchRow(s.north.id, s.company, 'N'))).not.toThrow();
@@ -897,8 +919,12 @@ describe('E1.07-D3-PD78-C1 company and branch identities (migration 10, PD-78)',
         );
       const before = untouched();
 
-      await tenant.branches.update(context, deactivateBranch(s.north, UPDATED_AT));
-      await tenant.companies.update(context, deactivateCompany(s.company, UPDATED_AT));
+      // Migração 11: o `update` comum recusa mudar o estado; a desactivação passa pelo canal.
+      await expect(tenant.branches.update(context, deactivateBranch(s.north, UPDATED_AT))).rejects.toMatchObject({ reason: 'status-mismatch' });
+      await expect(tenant.companies.update(context, deactivateCompany(s.company, UPDATED_AT))).rejects.toMatchObject({ reason: 'status-mismatch' });
+      const lifecycle = testLifecycle(database);
+      await changeBranchStatus(lifecycle, s.north, 'INACTIVE', UPDATED_AT, context);
+      await changeCompanyStatus(lifecycle, s.company, 'INACTIVE', UPDATED_AT, context);
 
       expect(untouched()).toEqual(before);
       await expect(scopes.evaluate(context, s.user.id)).resolves.toMatchObject({

@@ -6,21 +6,29 @@ import {
   deactivateBranch,
   deactivateCompany,
   DomainValidationError,
+  LifecycleTransitionError,
   RecordNotFoundError,
+  restoreCompany,
   SECTOR_TYPES,
   TenantContextError,
   TenantMismatchError,
   type Branch,
   type BranchRepository,
   type Company,
+  type CompanyLifecycle,
   type CompanyRepository,
+  type CompanyStatus,
+  type LifecycleChannel,
   type TenantContext,
 } from '../../packages/shared-types/src/index';
+import { changeBranchStatus, changeCompanyStatus, persistCompany } from './company-lifecycle';
 import { branchInput, contextFor, CREATED_AT, newCompany, newId, UPDATED_AT } from './fixtures';
 
 export interface TenantRepositories {
   readonly companies: CompanyRepository;
   readonly branches: BranchRepository;
+  /** Canal interno de ciclo de vida (migração 11); não pertence aos repositórios (DP-C2P-06). */
+  readonly lifecycle: LifecycleChannel;
 }
 
 export interface TenantRepositoryHarness extends TenantRepositories {
@@ -38,7 +46,7 @@ interface Scenario {
   readonly supermarketB: Branch;
 }
 
-const seed = async ({ branches, companies }: TenantRepositories): Promise<Scenario> => {
+const seed = async ({ branches, companies, lifecycle }: TenantRepositories): Promise<Scenario> => {
   const companyA = newCompany({ legalName: 'Tenant A, Lda.' });
   const companyB = newCompany({ legalName: 'Tenant B, Lda.' });
   const contextA = contextFor(companyA.tenantId);
@@ -47,8 +55,9 @@ const seed = async ({ branches, companies }: TenantRepositories): Promise<Scenar
   const restaurantA = createBranch(branchInput(companyA, { code: 'A-RES', sectorType: 'RESTAURANT' }));
   const supermarketB = createBranch(branchInput(companyB, { code: 'B-SUP', sectorType: 'SUPERMARKET' }));
 
-  await companies.create(contextA, companyA);
-  await companies.create(contextB, companyB);
+  // Migração 11: criadas em DRAFT e activadas pelo canal; os registos guardados são iguais a companyA/B.
+  await persistCompany(companies, lifecycle, companyA, contextA);
+  await persistCompany(companies, lifecycle, companyB, contextB);
   await branches.create(contextA, pharmacyA);
   await branches.create(contextA, restaurantA);
   await branches.create(contextB, supermarketB);
@@ -199,8 +208,11 @@ export const describeTenantRepositoryContract = (
         const { companyA, contextA, pharmacyA } = scenario;
         const inactiveBranch = deactivateBranch(pharmacyA, UPDATED_AT);
         const inactiveCompany = deactivateCompany(companyA, UPDATED_AT);
-        await repositories.branches.update(contextA, inactiveBranch);
-        await repositories.companies.update(contextA, inactiveCompany);
+        // Migração 11: a desactivação passa pelo canal de ciclo de vida; o `update` comum recusa-a.
+        await expect(repositories.branches.update(contextA, inactiveBranch)).rejects.toMatchObject({ reason: 'status-mismatch' });
+        await expect(repositories.companies.update(contextA, inactiveCompany)).rejects.toMatchObject({ reason: 'status-mismatch' });
+        await expect(changeBranchStatus(repositories.lifecycle, pharmacyA, 'INACTIVE', UPDATED_AT, contextA)).resolves.toEqual(inactiveBranch);
+        await expect(changeCompanyStatus(repositories.lifecycle, companyA, 'INACTIVE', UPDATED_AT, contextA)).resolves.toEqual(inactiveCompany);
 
         const sameCompanyId = newCompany({ id: companyA.id });
         await expect(
@@ -223,10 +235,11 @@ export const describeTenantRepositoryContract = (
 
       it('reactivates a deactivated branch without changing its identity', async () => {
         const { contextA, pharmacyA } = scenario;
-        await repositories.branches.update(contextA, deactivateBranch(pharmacyA, UPDATED_AT));
+        const inactive = await changeBranchStatus(repositories.lifecycle, pharmacyA, 'INACTIVE', UPDATED_AT, contextA);
         const reactivated = createBranch({ ...pharmacyA, status: 'ACTIVE', updatedAt: UPDATED_AT });
 
-        await repositories.branches.update(contextA, reactivated);
+        await expect(repositories.branches.update(contextA, reactivated)).rejects.toMatchObject({ reason: 'status-mismatch' });
+        await changeBranchStatus(repositories.lifecycle, inactive, 'ACTIVE', UPDATED_AT, contextA);
 
         await expect(repositories.branches.findById(contextA, pharmacyA.id)).resolves.toEqual(reactivated);
       });
@@ -234,8 +247,8 @@ export const describeTenantRepositoryContract = (
       it('supports logical deactivation without deleting data (D-027)', async () => {
         const { companyA, contextA, pharmacyA } = scenario;
 
-        await repositories.branches.update(contextA, deactivateBranch(pharmacyA, UPDATED_AT));
-        await repositories.companies.update(contextA, deactivateCompany(companyA, UPDATED_AT));
+        await changeBranchStatus(repositories.lifecycle, pharmacyA, 'INACTIVE', UPDATED_AT, contextA);
+        await changeCompanyStatus(repositories.lifecycle, companyA, 'INACTIVE', UPDATED_AT, contextA);
 
         await expect(repositories.companies.findById(contextA, companyA.id)).resolves.toMatchObject({
           status: 'INACTIVE',
@@ -365,6 +378,13 @@ export const describeTenantRepositoryContract = (
         await expect(repositories.branches.update(contextB, inactiveBranch)).rejects.toBeInstanceOf(TenantMismatchError);
         await expect(repositories.companies.update(contextB, relabelledCompany)).rejects.toBeInstanceOf(RecordNotFoundError);
         await expect(repositories.branches.update(contextB, relabelledBranch)).rejects.toBeInstanceOf(RecordNotFoundError);
+        // C2-I01: o canal de ciclo de vida também não alcança registos de outro tenant.
+        await expect(changeCompanyStatus(repositories.lifecycle, companyA, 'INACTIVE', UPDATED_AT, contextB)).rejects.toBeInstanceOf(
+          RecordNotFoundError,
+        );
+        await expect(changeBranchStatus(repositories.lifecycle, pharmacyA, 'INACTIVE', UPDATED_AT, contextB)).rejects.toBeInstanceOf(
+          RecordNotFoundError,
+        );
 
         await expect(repositories.companies.findById(contextA, companyA.id)).resolves.toEqual(companyA);
         await expect(repositories.branches.findById(contextA, pharmacyA.id)).resolves.toEqual(pharmacyA);
@@ -385,6 +405,21 @@ export const describeTenantRepositoryContract = (
         ['branches.update', (context) => repositories.branches.update(context, scenario.pharmacyA)],
         ['branches.update (deactivation)', (context) =>
           repositories.branches.update(context, deactivateBranch(scenario.pharmacyA, UPDATED_AT))],
+        // Chamada directa ao canal: os auxiliares têm contexto por omissão, que esconderia `undefined`.
+        ['lifecycle.companies.changeStatus', (context) =>
+          repositories.lifecycle.companies.changeStatus(context, {
+            at: UPDATED_AT,
+            expected: 'ACTIVE',
+            id: scenario.companyA.id,
+            next: 'SUSPENDED',
+          })],
+        ['lifecycle.branches.changeStatus', (context) =>
+          repositories.lifecycle.branches.changeStatus(context, {
+            at: UPDATED_AT,
+            expected: 'ACTIVE',
+            id: scenario.pharmacyA.id,
+            next: 'INACTIVE',
+          })],
       ];
 
       it.each(operations)('%s rejects a missing context', async (_name, operation) => {
@@ -427,7 +462,12 @@ export const describeTenantRepositoryContract = (
         const company = newCompany({ nif: status === 'DRAFT' ? undefined : 'NIF-TESTE-0003', status });
         const context = contextFor(company.tenantId);
 
-        await repositories.companies.create(context, company);
+        // Migração 11: só DRAFT é criado directamente; os outros estados chegam pelo canal.
+        if (status !== 'DRAFT') {
+          await expect(repositories.companies.create(context, company)).rejects.toMatchObject({ reason: 'company-not-draft' });
+          await expect(repositories.companies.findById(context, company.id)).resolves.toBeUndefined();
+        }
+        await persistCompany(repositories.companies, repositories.lifecycle, company, context);
 
         await expect(repositories.companies.findById(context, company.id)).resolves.toEqual(company);
       });
@@ -438,10 +478,200 @@ export const describeTenantRepositoryContract = (
         await repositories.companies.create(context, draft);
 
         const active = newCompany({ ...draft, nif: 'NIF-TESTE-0004', status: 'ACTIVE', updatedAt: UPDATED_AT });
-        await repositories.companies.update(context, active);
+        // O NIF é configurado no rascunho; a activação é uma transição do canal, não um `update`.
+        await expect(repositories.companies.update(context, active)).rejects.toMatchObject({ reason: 'status-mismatch' });
+        const configured = await repositories.companies
+          .update(context, newCompany({ ...active, status: 'DRAFT' }))
+          .then(() => repositories.companies.findById(context, draft.id));
+        await changeCompanyStatus(repositories.lifecycle, configured as Company, 'ACTIVE', UPDATED_AT, context);
 
         await expect(repositories.companies.findById(context, draft.id)).resolves.toEqual(active);
         expect(active.createdAt).toBe(CREATED_AT);
+      });
+    });
+
+    describe('lifecycle (migration 11, E1.07-D3-PD78-C2)', () => {
+      const COMPANY_PAIRS = COMPANY_STATUSES.flatMap((from) => COMPANY_STATUSES.map((to) => [from, to] as const));
+      const ALLOWED = new Set(['DRAFT>ACTIVE', 'DRAFT>INACTIVE', 'ACTIVE>SUSPENDED', 'ACTIVE>INACTIVE', 'SUSPENDED>ACTIVE', 'SUSPENDED>INACTIVE', 'INACTIVE>ACTIVE']);
+
+      /** Empresa nova, já persistida no estado `status` (com NIF válido para a política de teste). */
+      const companyIn = async (status: CompanyStatus): Promise<{ company: Company; context: TenantContext }> => {
+        const company = newCompany({ status });
+        const context = contextFor(company.tenantId);
+        await persistCompany(repositories.companies, repositories.lifecycle, company, context);
+        return { company, context };
+      };
+
+      it.each(COMPANY_PAIRS)('[C2-R02] company %s -> %s: only the seven transitions apply; no-change is unchanged', async (from, to) => {
+        const { company, context } = await companyIn(from);
+        const request = { at: UPDATED_AT, expected: from, id: company.id, next: to };
+        if (from === to) {
+          await expect(repositories.lifecycle.companies.changeStatus(context, request)).resolves.toEqual({ outcome: 'unchanged', record: company });
+          await expect(repositories.companies.findById(context, company.id)).resolves.toEqual(company);
+        } else if (ALLOWED.has(`${from}>${to}`)) {
+          const record = newCompany({ ...company, status: to, updatedAt: UPDATED_AT });
+          await expect(repositories.lifecycle.companies.changeStatus(context, request)).resolves.toEqual({
+            outcome: 'applied',
+            previous: from,
+            record,
+          });
+          await expect(repositories.companies.findById(context, company.id)).resolves.toEqual(record);
+        } else {
+          await expect(repositories.lifecycle.companies.changeStatus(context, request)).rejects.toMatchObject({
+            name: LifecycleTransitionError.name,
+            reason: 'transition-not-allowed',
+          });
+          await expect(repositories.companies.findById(context, company.id)).resolves.toEqual(company);
+        }
+      });
+
+      it('[C2-R02] reports a stale expected status before the transition table (no masking as forbidden)', async () => {
+        const { company, context } = await companyIn('ACTIVE');
+        await changeCompanyStatus(repositories.lifecycle, company, 'INACTIVE', UPDATED_AT, context);
+        // ACTIVE -> SUSPENDED é permitido; INACTIVE -> SUSPENDED não: o motivo é o estado obsoleto.
+        for (const next of ['SUSPENDED', 'INACTIVE', 'ACTIVE'] as const) {
+          await expect(
+            repositories.lifecycle.companies.changeStatus(context, { at: UPDATED_AT, expected: 'ACTIVE', id: company.id, next }),
+          ).rejects.toMatchObject({ reason: 'stale-status' });
+        }
+        await expect(repositories.companies.findById(context, company.id)).resolves.toMatchObject({ status: 'INACTIVE' });
+      });
+
+      it('[C2-R02] refuses invalid instants and malformed requests without writing', async () => {
+        const { company, context } = await companyIn('ACTIVE');
+        for (const at of ['2020-01-01T00:00:00.000Z', 'ontem', '', new Date(Number.NaN)]) {
+          await expect(
+            repositories.lifecycle.companies.changeStatus(context, { at, expected: 'ACTIVE', id: company.id, next: 'SUSPENDED' }),
+          ).rejects.toMatchObject({ reason: 'invalid-instant' });
+        }
+        const forged = [
+          { at: UPDATED_AT, expected: 'ARCHIVED', id: company.id, next: 'SUSPENDED' },
+          { at: UPDATED_AT, expected: 'ACTIVE', id: company.id, next: 'DELETED' },
+          { at: UPDATED_AT, expected: 'ACTIVE', id: 'not-a-uuid', next: 'SUSPENDED' },
+        ];
+        for (const request of forged) {
+          await expect(
+            repositories.lifecycle.companies.changeStatus(context, request as unknown as Parameters<CompanyLifecycle['changeStatus']>[1]),
+          ).rejects.toBeInstanceOf(DomainValidationError);
+        }
+        await expect(repositories.companies.findById(context, company.id)).resolves.toEqual(company);
+      });
+
+      it('[C2-R03] entering ACTIVE requires a NIF accepted by the tax policy (activation and reactivation)', async () => {
+        const invalid = newCompany({ nif: 'NIF-INVALIDO', status: 'DRAFT' });
+        const missing = newCompany({ nif: undefined, status: 'DRAFT' });
+        for (const draft of [invalid, missing]) {
+          const context = contextFor(draft.tenantId);
+          await repositories.companies.create(context, draft);
+          await expect(changeCompanyStatus(repositories.lifecycle, draft, 'ACTIVE', UPDATED_AT, context)).rejects.toMatchObject({
+            reason: 'tax-id-policy-failed',
+          });
+          await expect(repositories.companies.findById(context, draft.id)).resolves.toEqual(draft);
+          // Um rascunho abandonado continua sem activação possível com o NIF inválido.
+          const abandoned = await changeCompanyStatus(repositories.lifecycle, draft, 'INACTIVE', UPDATED_AT, context);
+          await expect(changeCompanyStatus(repositories.lifecycle, abandoned, 'ACTIVE', UPDATED_AT, context)).rejects.toMatchObject({
+            reason: 'tax-id-policy-failed',
+          });
+        }
+      });
+
+      it('[C2-R01] update keeps the status, and outside DRAFT the jurisdiction and a defined NIF', async () => {
+        const { companyA, contextA, pharmacyA } = scenario;
+        const attempts: readonly (readonly [Company, string])[] = [
+          [restoreCompany({ ...companyA, status: 'SUSPENDED', updatedAt: UPDATED_AT }), 'status-mismatch'],
+          [restoreCompany({ ...companyA, status: 'DRAFT', updatedAt: UPDATED_AT }), 'status-mismatch'],
+          [restoreCompany({ ...companyA, jurisdiction: 'PT', updatedAt: UPDATED_AT }), 'immutable-field'],
+          [restoreCompany({ ...companyA, nif: 'NIF-TESTE-0099', updatedAt: UPDATED_AT }), 'immutable-field'],
+          [restoreCompany({ ...companyA, nif: undefined, status: 'INACTIVE', updatedAt: UPDATED_AT }), 'status-mismatch'],
+        ];
+        for (const [candidate, reason] of attempts) {
+          await expect(repositories.companies.update(contextA, candidate)).rejects.toMatchObject({ reason });
+        }
+        await expect(repositories.branches.update(contextA, deactivateBranch(pharmacyA, UPDATED_AT))).rejects.toMatchObject({
+          reason: 'status-mismatch',
+        });
+        await expect(repositories.companies.findById(contextA, companyA.id)).resolves.toEqual(companyA);
+        await expect(repositories.branches.findById(contextA, pharmacyA.id)).resolves.toEqual(pharmacyA);
+
+        const suspended = await changeCompanyStatus(repositories.lifecycle, companyA, 'SUSPENDED', UPDATED_AT, contextA);
+        for (const candidate of [
+          restoreCompany({ ...suspended, jurisdiction: 'PT' }),
+          restoreCompany({ ...suspended, nif: undefined }),
+          restoreCompany({ ...suspended, nif: 'NIF-TESTE-0099' }),
+        ]) {
+          await expect(repositories.companies.update(contextA, candidate)).rejects.toMatchObject({ reason: 'immutable-field' });
+        }
+        // Nomes continuam editáveis em qualquer estado.
+        const renamed = restoreCompany({ ...suspended, legalName: 'Tenant A Renomeada, Lda.', tradeName: 'Marca A' });
+        await repositories.companies.update(contextA, renamed);
+        await expect(repositories.companies.findById(contextA, companyA.id)).resolves.toEqual(renamed);
+      });
+
+      it('[C2-R01] in DRAFT the jurisdiction and NIF are editable; an abandoned draft may receive a missing NIF only', async () => {
+        const draft = newCompany({ nif: undefined, status: 'DRAFT' });
+        const context = contextFor(draft.tenantId);
+        await repositories.companies.create(context, draft);
+        const configured = restoreCompany({ ...draft, jurisdiction: 'PT', nif: 'NIF-RASCUNHO', updatedAt: UPDATED_AT });
+        await repositories.companies.update(context, configured);
+        const cleared = restoreCompany({ ...configured, jurisdiction: 'ZZ', nif: undefined });
+        await repositories.companies.update(context, cleared);
+        await expect(repositories.companies.findById(context, draft.id)).resolves.toEqual(cleared);
+
+        const abandoned = await changeCompanyStatus(repositories.lifecycle, cleared, 'INACTIVE', UPDATED_AT, context);
+        await expect(repositories.companies.update(context, restoreCompany({ ...abandoned, jurisdiction: 'PT' }))).rejects.toMatchObject({
+          reason: 'immutable-field',
+        });
+        const withNif = restoreCompany({ ...abandoned, nif: 'NIF-TESTE-0007' });
+        await repositories.companies.update(context, withNif);
+        await expect(repositories.companies.update(context, restoreCompany({ ...withNif, nif: 'NIF-TESTE-0008' }))).rejects.toMatchObject({
+          reason: 'immutable-field',
+        });
+        // Reactivação controlada de um rascunho abandonado, depois de definido um NIF válido.
+        const active = await changeCompanyStatus(repositories.lifecycle, withNif, 'ACTIVE', UPDATED_AT, context);
+        expect(active).toEqual(restoreCompany({ ...withNif, status: 'ACTIVE' }));
+      });
+
+      it('[C2-S06] branches are created and reactivated only in DRAFT or ACTIVE companies; deactivation is always allowed', async () => {
+        for (const status of COMPANY_STATUSES) {
+          const { company, context } = await companyIn(status);
+          const open = status === 'DRAFT' || status === 'ACTIVE';
+          for (const branchStatus of ['ACTIVE', 'INACTIVE'] as const) {
+            const candidate = createBranch(branchInput(company, { code: `C-${branchStatus}`, status: branchStatus }));
+            const created = repositories.branches.create(context, candidate);
+            if (open) await created;
+            else await expect(created, `${status} ${branchStatus}`).rejects.toMatchObject({ reason: 'company-not-open' });
+          }
+          if (open) {
+            await expect(repositories.branches.listByCompany(context, company.id)).resolves.toHaveLength(2);
+          } else {
+            await expect(repositories.branches.listByCompany(context, company.id)).resolves.toEqual([]);
+          }
+        }
+
+        // Estabelecimentos criados com a empresa aberta, depois de a empresa sair de ACTIVE.
+        const { companyA, contextA, pharmacyA, restaurantA } = scenario;
+        const inactive = await changeBranchStatus(repositories.lifecycle, restaurantA, 'INACTIVE', UPDATED_AT, contextA);
+        const suspended = await changeCompanyStatus(repositories.lifecycle, companyA, 'SUSPENDED', UPDATED_AT, contextA);
+        await expect(changeBranchStatus(repositories.lifecycle, inactive, 'ACTIVE', UPDATED_AT, contextA)).rejects.toMatchObject({
+          reason: 'company-not-open',
+        });
+        await changeBranchStatus(repositories.lifecycle, pharmacyA, 'INACTIVE', UPDATED_AT, contextA);
+        const renamed = createBranch({ ...inactive, code: 'A-RES-2', name: 'Restaurante Renomeado' });
+        await repositories.branches.update(contextA, renamed);
+        await changeCompanyStatus(repositories.lifecycle, suspended, 'ACTIVE', UPDATED_AT, contextA);
+        await expect(changeBranchStatus(repositories.lifecycle, renamed, 'ACTIVE', UPDATED_AT, contextA)).resolves.toEqual(
+          createBranch({ ...renamed, status: 'ACTIVE' }),
+        );
+      });
+
+      it('[C2-S07] no company transition changes any branch (no cascade)', async () => {
+        const { companyA, contextA, pharmacyA, restaurantA } = scenario;
+        const inactiveRestaurant = await changeBranchStatus(repositories.lifecycle, restaurantA, 'INACTIVE', UPDATED_AT, contextA);
+        let company = companyA;
+        for (const next of ['SUSPENDED', 'ACTIVE', 'INACTIVE', 'ACTIVE'] as const) {
+          company = await changeCompanyStatus(repositories.lifecycle, company, next, UPDATED_AT, contextA);
+          await expect(repositories.branches.listByCompany(contextA, companyA.id)).resolves.toEqual([pharmacyA, inactiveRestaurant]);
+        }
       });
     });
 

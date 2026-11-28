@@ -27,6 +27,7 @@ import {
   type User,
 } from '../packages/shared-types/src/index';
 import { InitialAdministratorProtectedError } from '../services/local-api/src/authentication/initial-administrator-protection';
+import { persistCompany, testLifecycle } from './support/company-lifecycle';
 import {
   createTestClock,
   OTHER_TEST_PASSWORD,
@@ -40,6 +41,7 @@ import { newBranchMembership, newCompanyMembership, newUser, uniqueUsername } fr
 import {
   createServiceUnderTest,
   inspectDatabase,
+  lifecycleOf,
   liveServiceConnection,
   serviceConfig,
   type ServiceUnderTest,
@@ -147,7 +149,7 @@ const seedIdentities = async (database: SqliteDatabase): Promise<IdentitySeed> =
   const memberships = createSqliteMembershipPersistence(database);
   const company = newCompany();
   const context = contextFor(company.tenantId);
-  await tenant.companies.create(context, company);
+  await persistCompany(tenant.companies, testLifecycle(database), company, context);
   const north = createBranch(branchInput(company, { code: 'NORTE' }));
   const south = createBranch(branchInput(company, { code: 'SUL' }));
   await tenant.branches.create(context, north);
@@ -510,7 +512,7 @@ describe('E1.07-D3-G0 installation authority gate (PD-73, PD-75, PD-76)', () => 
       // Associação local: desactivada pelo repositório, a linha permanece.
       const company = newCompany();
       const context = contextFor(company.tenantId);
-      await harness.service.companies.create(context, company);
+      await persistCompany(harness.service.companies, lifecycleOf(harness), company, context);
       const branch = createBranch(branchInput(company));
       await harness.service.branches.create(context, branch);
       const membership = newCompanyMembership(user, company, { scope: 'BRANCH_RESTRICTED' });
@@ -861,7 +863,7 @@ describe('E1.07-D3-G0 installation authority gate (PD-73, PD-75, PD-76)', () => 
         database.close();
 
         const harness = await startedService(own.filename);
-        expect(harness.service.startupReport).toMatchObject({ appliedMigrations: [8, 9, 10], schemaVersion: 10 });
+        expect(harness.service.startupReport).toMatchObject({ appliedMigrations: [8, 9, 10, 11], schemaVersion: 11 });
         const anchor = { fault: 'administrator-missing', state: 'broken' };
         const { installation, users } = harness.service.identityProvisioning;
         await expect(installation.verifyAnchor()).resolves.toEqual(anchor);
@@ -1004,7 +1006,7 @@ describe('E1.07-D3-G0 installation authority gate (PD-73, PD-75, PD-76)', () => 
         // Identidades empresariais: empresa, estabelecimento e associações para uma identidade comum.
         const company = newCompany();
         const context = contextFor(company.tenantId);
-        await harness.service.companies.create(context, company);
+        await persistCompany(harness.service.companies, lifecycleOf(harness), company, context);
         const branch = createBranch(branchInput(company));
         await harness.service.branches.create(context, branch);
         const membership = newCompanyMembership(ordinary, company, { scope: 'BRANCH_RESTRICTED' });
@@ -1055,7 +1057,7 @@ describe('E1.07-D3-G0 installation authority gate (PD-73, PD-75, PD-76)', () => 
         applyPragmas(database, CONFIGURATIONS[1]);
         tamper(database, s);
         applyPragmas(database, CONFIGURATIONS[0]);
-        expect(runMigrations(database)).toEqual({ applied: [8, 9, 10], currentVersion: 10 });
+        expect(runMigrations(database)).toEqual({ applied: [8, 9, 10, 11], currentVersion: 11 });
         const store = createSqliteAuthenticationStore(database);
         // O registo descritivo continua a mostrar o identificador; só a âncora o recusa.
         expect(store.readBootstrap()?.initialAdministratorId).toBe(s.administrator.id);
@@ -1100,7 +1102,7 @@ describe('E1.07-D3-G0 installation authority gate (PD-73, PD-75, PD-76)', () => 
         database.close();
 
         const harness = await startedService(own.filename);
-        expect(harness.service.startupReport, fault).toMatchObject({ appliedMigrations: [8, 9, 10], schemaVersion: 10 });
+        expect(harness.service.startupReport, fault).toMatchObject({ appliedMigrations: [8, 9, 10, 11], schemaVersion: 11 });
         const { installation, credentials } = harness.service.identityProvisioning;
         await expect(installation.verifyAnchor(), fault).resolves.toEqual({ fault, state: 'broken' });
         // O registo descritivo continua a mostrar o identificador; não é prova de nada.
@@ -1122,7 +1124,7 @@ describe('E1.07-D3-G0 installation authority gate (PD-73, PD-75, PD-76)', () => 
       const harness = await startedService();
       const company = newCompany();
       const context = contextFor(company.tenantId);
-      await harness.service.companies.create(context, company);
+      await persistCompany(harness.service.companies, lifecycleOf(harness), company, context);
       const input = { displayName: 'Administrador Fictício', id: newId(), username: uniqueUsername('admin') };
       const { initialAdministratorId } = await harness.service.identityProvisioning.installation.initialise(input, TEST_PASSWORD);
       await expect(harness.service.identityProvisioning.installation.verifyAnchor()).resolves.toMatchObject({ state: 'intact' });
@@ -1156,12 +1158,12 @@ describe('E1.07-D3-G0 installation authority gate (PD-73, PD-75, PD-76)', () => 
       const triggers = () => database.prepare("SELECT name FROM sqlite_schema WHERE type = 'trigger' ORDER BY name").pluck().all();
       const before = { rows: snapshot(database), triggers: triggers() };
 
-      expect(inspectMigrations(database)).toMatchObject({ appliedVersions: [1, 2, 3, 4, 5, 6, 7], pendingVersions: [8, 9, 10] });
+      expect(inspectMigrations(database)).toMatchObject({ appliedVersions: [1, 2, 3, 4, 5, 6, 7], pendingVersions: [8, 9, 10, 11] });
       // Só a migração 8 (E1.07-D3-R1 acrescenta a 9, verificada à parte em installation-recovery.test.ts).
       expect(runMigrations(database, MIGRATIONS.slice(0, 8))).toEqual({ applied: [8], currentVersion: 8 });
       expect(snapshot(database)).toEqual(before.rows);
       expect(triggers()).toEqual([...before.triggers, ...MIGRATION_8_TRIGGERS].sort());
-      expect(runMigrations(database)).toEqual({ applied: [9, 10], currentVersion: 10 });
+      expect(runMigrations(database)).toEqual({ applied: [9, 10, 11], currentVersion: 11 });
       expect(snapshot(database)).toEqual(before.rows);
       expect(database.prepare('SELECT checksum FROM schema_migrations WHERE version <= 7 ORDER BY version').pluck().all()).toEqual(
         PUBLISHED_CHECKSUMS_1_TO_7,
@@ -1171,7 +1173,7 @@ describe('E1.07-D3-G0 installation authority gate (PD-73, PD-75, PD-76)', () => 
       expect(database.prepare('SELECT revoked_at FROM local_sessions WHERE id = ?').pluck().get(s.sessionId)).toBeNull();
       expect(database.prepare('PRAGMA integrity_check').pluck().get()).toBe('ok');
       expect(database.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
-      expect(runMigrations(database)).toEqual({ applied: [], currentVersion: 10 });
+      expect(runMigrations(database)).toEqual({ applied: [], currentVersion: 11 });
       // A migração 8 só acrescenta triggers; não cria tabelas, colunas nem dados.
       expect(MIGRATIONS[7]?.sql.replace(/--.*$/gm, '')).not.toMatch(/\b(CREATE TABLE|ALTER TABLE|INSERT INTO|DROP)\b/i);
     });
@@ -1185,10 +1187,10 @@ describe('E1.07-D3-G0 installation authority gate (PD-73, PD-75, PD-76)', () => 
       expect(() => runMigrations(database, [...MIGRATED_TO_7, { ...latest, sql: `${latest.sql}\nSELECT * FROM missing_table;` }])).toThrow(
         /missing_table/,
       );
-      expect(inspectMigrations(database)).toMatchObject({ appliedVersions: [1, 2, 3, 4, 5, 6, 7], pendingVersions: [8, 9, 10] });
+      expect(inspectMigrations(database)).toMatchObject({ appliedVersions: [1, 2, 3, 4, 5, 6, 7], pendingVersions: [8, 9, 10, 11] });
       expect(triggers()).toEqual(before.triggers);
       expect(snapshot(database)).toEqual(before.rows);
-      expect(runMigrations(database)).toEqual({ applied: [8, 9, 10], currentVersion: 10 });
+      expect(runMigrations(database)).toEqual({ applied: [8, 9, 10, 11], currentVersion: 11 });
       expect(() => inspectMigrations(database, [...MIGRATED_TO_7, { ...latest, sql: `${latest.sql}\n` }])).toThrow(
         /migration-checksum-mismatch/,
       );
@@ -1253,7 +1255,7 @@ describe('E1.07-D3-G0 installation authority gate (PD-73, PD-75, PD-76)', () => 
 
       expect(createHash('sha256').update(readFileSync(temporary.filename)).digest('hex')).toBe(hashBefore);
       const reopened = temporary.open();
-      expect(inspectMigrations(reopened)).toMatchObject({ appliedVersions: [1, 2, 3, 4, 5, 6], pendingVersions: [7, 8, 9, 10] });
+      expect(inspectMigrations(reopened)).toMatchObject({ appliedVersions: [1, 2, 3, 4, 5, 6], pendingVersions: [7, 8, 9, 10, 11] });
       expect(reopened.prepare('SELECT id FROM users WHERE rowid = -1').pluck().get()).toBe(legacyUser.id);
       reopened.close();
     });
@@ -1278,7 +1280,7 @@ describe('E1.07-D3-G0 installation authority gate (PD-73, PD-75, PD-76)', () => 
       await expect(applying.service.start()).rejects.toMatchObject({ reason: 'legacy-rowid-incompatible' });
       await applying.service.stop();
       const reopened = temporary.open();
-      expect(inspectMigrations(reopened)).toMatchObject({ pendingVersions: [8, 9, 10] });
+      expect(inspectMigrations(reopened)).toMatchObject({ pendingVersions: [8, 9, 10, 11] });
       reopened.close();
     });
 
@@ -1288,7 +1290,7 @@ describe('E1.07-D3-G0 installation authority gate (PD-73, PD-75, PD-76)', () => 
       await seedIdentities(connection);
       connection.close();
       const harness = await startedService();
-      expect(harness.service.startupReport).toMatchObject({ appliedMigrations: [8, 9, 10], schemaVersion: 10 });
+      expect(harness.service.startupReport).toMatchObject({ appliedMigrations: [8, 9, 10, 11], schemaVersion: 11 });
       expect(harness.records().some((record) => record['event'] === 'service.migration_preflight_refused')).toBe(false);
     });
   });
