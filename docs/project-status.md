@@ -1,6 +1,12 @@
 # Estado do projecto
 
-Última verificação: 2026-11-28, na **especificação [E1.07-D3-PD88-P](tasks/E1.07-D3-PD88-P.md)** (separação de autoridades, PD-88; branch documental `docs/e107-d3-pd88-p` a partir de `cda26e2`, o registo PD90-INT ainda por integrar; `origin/main` = `a0a0b35e8ccb6c7135f135efdeecd48fdfe99dca`; só `docs/`; **nada implementado**; sem merge; gate seguinte: revisão independente **E1.07-D3-PD88-P-M**).
+Última verificação: 2026-11-28, na **revisão independente [E1.07-D3-PD88-P-M](tasks/E1.07-D3-PD88-P-M.md)** da separação de autoridades (checkpoint revisto `65ae2a0dc86576ee365c56fd235990aa19290304`; `origin/main = e335eb535ef78786b31acfc47c936c55efc1694c`; branch `docs/e107-d3-pd88-p-m`; só documentação; sem merge). **NO-GO para aprovar a especificação PD-88 no estado actual, NO-GO para implementar em conjunto as etapas 1–3, NO-GO para iniciar D3-A-P/D3-A e NO-GO comercial.**
+- **Achados:** RV-PD88PM-01 a 03 Altos — a aceitação não prova a participação do designado e permite tomada de identidade existente; uma retenção activa é contornável por `SUSPENDED → INACTIVE → ACTIVE`; a migração 12 não persiste as nomeações posteriores nem prova a fonte do registo. RV-PD88PM-04 a 06 Médios — fronteiras I2/I3/I7 incompletas, recuperação subespecificada e promessa de auditoria não concretizada. RV-07 Baixo (matriz) e RV-08 Informativo (hashes Git).
+- **Sonda SQLite:** nas quatro combinações FK/RT, a guarda proposta recusou `SUSPENDED → ACTIVE`, mas aceitou `SUSPENDED → INACTIVE → ACTIVE` mantendo uma retenção activa; `local_sessions` não tem `tenant_id`, logo não existe revogação de sessão só para uma empresa.
+- **Risco offline:** dois IDs não provam duas pessoas. A declaração do destinatário não prova participação. O risco A-PD88-02 só pode ser aceite em ambientes controlados; distribuição comercial exige co-assinatura da plataforma KIL ou controlo independente equivalente aprovado.
+- PD-88 permanece aberta e bloqueante. Migração 12 não implementada; D3-A-P e D3-A não iniciadas; nenhuma autoridade activada; CLI `recovery` indisponível.
+
+Verificação anterior (PD88-P): 2026-11-28, na **especificação [E1.07-D3-PD88-P](tasks/E1.07-D3-PD88-P.md)** (separação de autoridades, PD-88; branch documental `docs/e107-d3-pd88-p` a partir de `cda26e2`, o registo PD90-INT ainda por integrar; `origin/main` = `a0a0b35e8ccb6c7135f135efdeecd48fdfe99dca`; só `docs/`; **nada implementado**; integrada depois pelo PR #50 em `e335eb5`; gate seguinte executado em **E1.07-D3-PD88-P-M**).
 - **Proposta:** autoridades da instalação (AI), administrativa empresarial (AE), operacional (AO), leitura/fiscalização (DL) e plataforma (AP) com invariantes I1–I8: exclusão mútua AI/AE; protecção das credenciais das identidades administrativas contra a AI; designação do primeiro administrador **estritamente uma vez** por empresa, com condição estrutural num registo explícito de administradores; sem autoconcessão directa ou indirecta; protecção da última AE; recuperação empresarial excepcional que exige um código guardado pela empresa e nunca conclui só com AI.
 - **Prova de conceito descartável** (teste temporário, removido, não versionado): no código actual, o provisionamento interno substitui a credencial e suspende um administrador empresarial e instala outra identidade com o mesmo perfil (`GRANTED`) — RV-PD78PM-02 (ii) reproduzido; nada disto está exposto.
 - **Persistência proposta:** migração 12 aditiva (registo de administradores, designações, códigos e pedidos de recuperação, retenções de suspensão por origem, eventos de autoridade); catálogo v2 com permissões separadas por operação; matriz T01–T24 e mutações X01–X10; DP-PD88-01 a 14; plano em 6 etapas (as etapas 1–3 só restringem e podem preceder a D3-A).
@@ -392,6 +398,12 @@ node -v   # v24.22.3
 Noutra máquina, instale o Node 24.22.3 (instalador oficial ou um gestor de versões que leia `.node-version`, como o fnm) e o pnpm 9.15.9. Com o Node 24 em Windows x64 não são necessárias ferramentas de compilação C++: o `better-sqlite3` descarrega um binário pré-compilado.
 
 ## Validação verificada
+
+### E1.07-D3-PD88-P-M (revisão independente de `65ae2a0`), 2026-11-28
+
+- Node.js 24.22.3 e pnpm 9.15.9 pela instalação local documentada, sem alteração global. Worktree própria a partir de `origin/main = e335eb5`; apenas `docs/tasks/E1.07-D3-PD88-P-M.md` e `docs/project-status.md` alterados.
+- Sonda SQLite `:memory:` sobre as migrações 1–11, nas quatro combinações FK/RT: bypass de retenção por `INACTIVE` reproduzido; sessões sem tenant confirmadas. Pasta temporária própria removida no fecho.
+- `pnpm.cmd check` válido: lint e typecheck aprovados; suite **falhou só por três timeouts PD-65** de 5 s (`[PD78-M05]`, `[PD78-M06]` e `keeps the throttle state across service restarts`), com 1286 aprovados + 2 `expected fail`; build não executado pelo encadeamento. Não repetido e limites inalterados. `git diff --check` limpo.
 
 ### E1.07-PD90-INT (`main` `a0a0b35`, PR #48), 2026-11-28
 
