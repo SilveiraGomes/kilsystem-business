@@ -390,6 +390,29 @@ export const describeTenantRepositoryContract = (
         await expect(repositories.branches.findById(contextA, pharmacyA.id)).resolves.toEqual(pharmacyA);
         await expect(repositories.companies.findById(contextB, companyB.id)).resolves.toEqual(companyB);
       });
+
+      it('[PD90-K01] reports a foreign branch as a missing Branch for every expected status, without any change', async () => {
+        const { contextA, contextB, pharmacyA, restaurantA, supermarketB } = scenario;
+        const closedA = await changeBranchStatus(repositories.lifecycle, restaurantA, 'INACTIVE', UPDATED_AT, contextA);
+        const foreign = [
+          [contextB, pharmacyA],
+          [contextB, closedA],
+          [contextA, supermarketB],
+        ] as const;
+        for (const [intruder, branch] of foreign) {
+          for (const expected of ['ACTIVE', 'INACTIVE'] as const) {
+            for (const next of ['ACTIVE', 'INACTIVE'] as const) {
+              const label = `${branch.code} (${branch.status}), expected ${expected}, next ${next}`;
+              const attempt = repositories.lifecycle.branches.changeStatus(intruder, { at: UPDATED_AT, expected, id: branch.id, next });
+              await expect(attempt, label).rejects.toBeInstanceOf(RecordNotFoundError);
+              await expect(attempt, label).rejects.toMatchObject({ kind: 'Branch' });
+            }
+          }
+        }
+        await expect(repositories.branches.findById(contextA, pharmacyA.id)).resolves.toEqual(pharmacyA);
+        await expect(repositories.branches.findById(contextA, restaurantA.id)).resolves.toEqual(closedA);
+        await expect(repositories.branches.findById(contextB, supermarketB.id)).resolves.toEqual(supermarketB);
+      });
     });
 
     describe('operations without tenant context', () => {
