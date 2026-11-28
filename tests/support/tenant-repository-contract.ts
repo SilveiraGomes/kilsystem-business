@@ -528,13 +528,29 @@ export const describeTenantRepositoryContract = (
       it('[C2-R02] reports a stale expected status before the transition table (no masking as forbidden)', async () => {
         const { company, context } = await companyIn('ACTIVE');
         await changeCompanyStatus(repositories.lifecycle, company, 'INACTIVE', UPDATED_AT, context);
-        // ACTIVE -> SUSPENDED é permitido; INACTIVE -> SUSPENDED não: o motivo é o estado obsoleto.
-        for (const next of ['SUSPENDED', 'INACTIVE', 'ACTIVE'] as const) {
+        // ACTIVE -> SUSPENDED é permitido; INACTIVE -> SUSPENDED não: o motivo é o estado obsoleto. Também
+        // quando o próprio par pedido é proibido (ACTIVE -> DRAFT): a comparação vem antes da tabela.
+        for (const next of ['SUSPENDED', 'INACTIVE', 'ACTIVE', 'DRAFT'] as const) {
           await expect(
             repositories.lifecycle.companies.changeStatus(context, { at: UPDATED_AT, expected: 'ACTIVE', id: company.id, next }),
           ).rejects.toMatchObject({ reason: 'stale-status' });
         }
         await expect(repositories.companies.findById(context, company.id)).resolves.toMatchObject({ status: 'INACTIVE' });
+      });
+
+      it('[C2-R02] reports a stale expected branch status before the transition table and before no-change', async () => {
+        const { contextA, pharmacyA } = scenario;
+        const inactive = await changeBranchStatus(repositories.lifecycle, pharmacyA, 'INACTIVE', UPDATED_AT, contextA);
+        for (const [expected, next] of [
+          ['ACTIVE', 'INACTIVE'],
+          ['ACTIVE', 'ACTIVE'],
+        ] as const) {
+          await expect(
+            repositories.lifecycle.branches.changeStatus(contextA, { at: UPDATED_AT, expected, id: pharmacyA.id, next }),
+          ).rejects.toMatchObject({ name: LifecycleTransitionError.name, reason: 'stale-status' });
+        }
+        await expect(changeBranchStatus(repositories.lifecycle, inactive, 'INACTIVE', UPDATED_AT, contextA)).resolves.toEqual(inactive);
+        await expect(repositories.branches.findById(contextA, pharmacyA.id)).resolves.toEqual(inactive);
       });
 
       it('[C2-R02] refuses invalid instants and malformed requests without writing', async () => {
