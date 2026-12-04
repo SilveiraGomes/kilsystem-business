@@ -1,4 +1,4 @@
-# `@kil-business/crypto-primitives`
+# `@kil/crypto-primitives`
 
 Biblioteca pura e isolada de primitivas criptográficas do perfil E1. A superfície
 pública está limitada à exportação `.` do manifesto; submódulos e auxiliares não

@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -22,22 +23,36 @@ const readManifest = (): PackageManifest =>
 
 const listSourceFiles = (): readonly string[] =>
   readdirSync(SOURCE_ROOT, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.ts'))
+    .filter((entry) => entry.isFile() && /\.[cm]?[jt]sx?$/.test(entry.name))
     .map((entry) => path.join(entry.parentPath, entry.name));
 
-const importedSpecifiers = (source: string): readonly string[] => {
-  const specifiers: string[] = [];
-  const patterns = [
-    /\b(?:import|export)\s+(?:type\s+)?(?:[^'";]*?\s+from\s+)?['"]([^'"]+)['"]/g,
-    /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
-  ];
+const importedSpecifiers = (sourceFile: string, source: string): readonly string[] => {
+  const tree = ts.createSourceFile(sourceFile, source, ts.ScriptTarget.ESNext, true);
+  const specifiers = [
+    ...tree.referencedFiles,
+    ...tree.typeReferenceDirectives,
+    ...tree.libReferenceDirectives,
+  ].map(({ fileName }) => `reference:${fileName}`);
 
-  for (const pattern of patterns) {
-    for (const match of source.matchAll(pattern)) {
-      const specifier = match[1];
-      if (specifier !== undefined) specifiers.push(specifier);
+  const collect = (node: ts.Node | undefined): void => {
+    if (node !== undefined && ts.isStringLiteral(node)) specifiers.push(node.text);
+  };
+
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      collect(node.moduleSpecifier);
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+      collect(node.argument.literal);
+    } else if (
+      ts.isImportEqualsDeclaration(node) ||
+      (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) ||
+      (ts.isIdentifier(node) && node.text === 'require')
+    ) {
+      specifiers.push('dynamic or CommonJS module loading');
     }
-  }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
 
   return specifiers;
 };
@@ -52,7 +67,7 @@ describe('crypto primitives package architecture', () => {
     const manifest = readManifest();
 
     expect(manifest).toMatchObject({
-      name: '@kil-business/crypto-primitives',
+      name: '@kil/crypto-primitives',
       type: 'module',
       sideEffects: false,
     });
@@ -80,36 +95,37 @@ describe('crypto primitives package architecture', () => {
   });
 
   it('[CP-A03] keeps every production import inside the approved pure graph', () => {
-    const allowedExternalImports = new Set(['@noble/curves/ed25519.js', 'node:crypto']);
     const forbiddenSource =
-      /\b(?:electron|fastify|better-sqlite3|fetch|WebSocket|process\.env|TenantContext|authentication|authorization)\b/;
+      /\b(?:fetch|WebSocket|XMLHttpRequest|process|Date|performance|TenantContext|authentication|authorization)\b/;
 
     for (const sourceFile of listSourceFiles()) {
       const source = readFileSync(sourceFile, 'utf8');
       expect(source, sourceFile).not.toMatch(forbiddenSource);
 
-      for (const specifier of importedSpecifiers(source)) {
-        if (specifier.startsWith('.')) {
-          const resolved = resolveSourceImport(sourceFile, specifier);
-          expect(resolved.startsWith(`${SOURCE_ROOT}${path.sep}`), `${sourceFile}: ${specifier}`).toBe(true);
-          expect(existsSync(resolved), `${sourceFile}: ${specifier}`).toBe(true);
-          continue;
-        }
-
-        expect(allowedExternalImports.has(specifier), `${sourceFile}: ${specifier}`).toBe(true);
+      for (const specifier of importedSpecifiers(sourceFile, source)) {
+        const label = `${sourceFile}: ${specifier}`;
+        expect(specifier, label).toMatch(/^\.\.?\//);
+        const resolved = resolveSourceImport(sourceFile, specifier);
+        expect(resolved.startsWith(`${SOURCE_ROOT}${path.sep}`), label).toBe(true);
+        expect(existsSync(resolved), label).toBe(true);
       }
     }
   });
 
-  it('[CP-A04] has no dependency on applications, services or persistence packages', () => {
-    const forbiddenImport =
-      /(?:^|\/)(?:apps|services)(?:\/|$)|@kil-business\/(?:database|shared-types)|node:(?:fs|net|http|https|http2|tls|dgram|dns|child_process|worker_threads)/;
-
-    for (const sourceFile of listSourceFiles()) {
-      const source = readFileSync(sourceFile, 'utf8');
-      for (const specifier of importedSpecifiers(source)) {
-        expect(specifier, sourceFile).not.toMatch(forbiddenImport);
-      }
-    }
+  it('[CP-A04] detects dependencies in re-exports, type imports and alternate loaders', () => {
+    const sample = [
+      '/// <reference types="node" />',
+      'export * from "electron";',
+      'type DB = import("node:sqlite").DatabaseSync;',
+      'import(moduleName);',
+      'require(moduleName);',
+    ].join('\n');
+    expect(importedSpecifiers('sample.ts', sample)).toEqual([
+      'reference:node',
+      'electron',
+      'node:sqlite',
+      'dynamic or CommonJS module loading',
+      'dynamic or CommonJS module loading',
+    ]);
   });
 });

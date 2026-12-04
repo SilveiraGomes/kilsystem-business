@@ -53,6 +53,19 @@ describe('strict Base64url', () => {
     expect(encodeBase64Url(new Uint8Array(32))).toHaveLength(43);
   });
 
+  it('[CP-B09] round-trips 128 byte sequences with a fixed seed', () => {
+    let state = 0x107c0de;
+    for (let length = 0; length < 128; length += 1) {
+      const bytes = Uint8Array.from({ length }, () => {
+        state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+        return state >>> 24;
+      });
+      const encoded = encodeBase64Url(bytes);
+      expect(encoded).toBe(Buffer.from(bytes).toString('base64url'));
+      expect(decodeBase64Url(encoded, bytes.length)).toEqual(bytes);
+    }
+  });
+
   it.each(['Zg=', 'Zg==', 'Zm+v', 'Zm/v', ' Zg', 'Zg ', 'Zg\n', 'Zg\r\n', 'Zg🙂']) (
     '[CP-B03] rejects characters outside the unpadded URL alphabet: %s',
     (input) => {
