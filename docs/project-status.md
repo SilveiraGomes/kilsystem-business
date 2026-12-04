@@ -1,5 +1,13 @@
 # Estado do projecto
 
+Verificação de 2026-12-04 na proposta **[E1.07-CRYPTO-P1-P](tasks/E1.07-CRYPTO-P1-P.md)**. `origin/main = 00f6e1692a440aa661226a9779f4df997fb18e22`, igual à main validada reportada, contém a D-279 e o encerramento documental da PD-105. A actualização PD105-INT (`73b96ef`) está publicada mas ainda fora da `main`; a branch `docs/e107-crypto-p1-p` parte desse commit, sem o duplicar.
+
+A especificação limita a futura CRYPTO-P1 ao pacote puro `packages/crypto-primitives`: JSON/I-JSON estrito, JCS RFC 8785, Base64url canónico, instantes, SHA-256, domínios S/T/V e verificação Ed25519 destacada com A/R canónicos no subgrupo primo, identidades rejeitadas, S<L e equação sem cofactor. Propõe `@noble/curves@2.4.0` como única dependência de produção e `libsodium-wrappers-sumo@0.8.4`/`canonicalize@5.1.0` apenas para testes independentes. Nenhuma dependência foi instalada e nenhum manifesto ou lockfile foi alterado.
+
+`git diff --check` passou. Na worktree isolada, com Node.js 24.22.3 e sem instalar dependências, `pnpm.cmd check` passou: lint, typecheck, 32 ficheiros, 1.289 testes aprovados + 2 falhas esperadas e 12 builds; os nove caminhos citados pelos avisos de limpeza estavam ausentes no fim.
+
+**Estado: proposta pendente de aprovação expressa do responsável.** Sem implementação, homologação criptográfica, esquema operacional, Migração 12, Plataforma Central, activação de autoridade ou desbloqueio da PD-88. Próximo gate: aprovação da CRYPTO-P1-P e, só depois, implementação isolada seguida de revisão por agente diferente.
+
 Verificação de 2026-12-04 na **[E1.07-D3-PD105-INT](tasks/E1.07-D3-PD105-INT.md)**, validação pós-merge. O responsável integrou o **PR #64** (`docs/e107-d3-pd105-closure` @ `95c3cc8`, que contém a F1-M `50df67c` e a F2 `13cc986`): `origin/main = 00f6e1692a440aa661226a9779f4df997fb18e22`, árvore `99bfb51` igual à de `95c3cc8`. Desde `90659d9` só mudou `docs/` (9 ficheiros); código, testes, migrações (`migrations.ts` com o SHA-256 da D-261), dependências e configuração inalterados.
 
 Na `main`, `pnpm.cmd check` passou (1.289 aprovados, 2 falhas esperadas, 12 builds, zero *timeouts* PD-65; 39 avisos de limpeza e 6 desistências, caminhos ausentes no fim). O bloco F2 (36 cenários, 10/10 mutações, vectores V01 e V02), o diferencial de 110 casos (códigos idênticos nos três corpora) e o vector V02 foram reconfirmados. **PD-105 encerrada documentalmente pela D-279, com efeito desde `00f6e16`.** Sem homologação criptográfica nem autorização funcional; bloqueios funcionais inalterados. Próximo degrau elegível: CRYPTO-P1, só mediante autorização expressa do responsável.
