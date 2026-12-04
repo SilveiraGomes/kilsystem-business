@@ -48,7 +48,7 @@ const resolveSourceImport = (sourceFile: string, specifier: string): string => {
 };
 
 describe('crypto primitives package architecture', () => {
-  it('[CP-A01] exposes only the package root and starts with an empty API', async () => {
+  it('[CP-A01] exposes only the package root and the approved checkpoint API', async () => {
     const manifest = readManifest();
 
     expect(manifest).toMatchObject({
@@ -65,7 +65,11 @@ describe('crypto primitives package architecture', () => {
     });
 
     const publicApi = await import('../packages/crypto-primitives/src/index');
-    expect(Object.keys(publicApi)).toEqual([]);
+    expect(Object.keys(publicApi).sort()).toEqual([
+      'decodeBase64Url',
+      'encodeBase64Url',
+      'parseKilInstant',
+    ]);
   });
 
   it('[CP-A02] keeps production and test dependencies in their approved roles', () => {
