@@ -250,7 +250,16 @@ describe('S, T and V domain separation', () => {
       message_type: 'kil/factor-state/v1',
     } as const satisfies JsonValue;
 
-    for (const invalid of [signedOnly, { signed: signedOnly }, bothSignatureForms, typed]) {
+    const invalidEnvelopes: readonly JsonValue[] = [
+      signedOnly,
+      { signed: signedOnly },
+      bothSignatureForms,
+      typed,
+      { ...registrationEnvelope, extra: true },
+      { signed: signedOnly, signature: false },
+      { signed: signedOnly, signatures: ['AA'] },
+    ];
+    for (const invalid of invalidEnvelopes) {
       expectPrimitiveError(() => digestSignedEnvelope(invalid), 'DOMAIN_INVALID');
     }
     expectPrimitiveError(
@@ -269,6 +278,25 @@ describe('S, T and V domain separation', () => {
         'DOMAIN_INVALID',
       );
     }
+  });
+
+  it('[CP-D07] hashes E1 signature objects and co-signatures as opaque JSON', () => {
+    const signed = registrationEnvelope.signed;
+    const signature = { algorithm: 'ed25519', key_id: 'issuer', value: 'AA' };
+    const envelope = { signed, signature };
+    const coSigned = {
+      signed,
+      signatures: [
+        { ...signature, role: 'first' },
+        { ...signature, key_id: 'reviewer', role: 'second' },
+      ],
+    };
+
+    for (const value of [envelope, coSigned]) {
+      expect(digestSignedEnvelope(value)).toEqual(sha256(canonicalizeJcs(value)));
+    }
+    expect(digestSignedEnvelope({ ...coSigned, signatures: [...coSigned.signatures].reverse() }))
+      .not.toEqual(digestSignedEnvelope(coSigned));
   });
 
   it('[CP-D05] detects deliberate domain, separator, byte and projection mutations', () => {

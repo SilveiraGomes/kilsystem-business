@@ -26,7 +26,7 @@ const domainError = (): never => {
   throw new CryptoPrimitiveError('DOMAIN_INVALID');
 };
 
-const isJsonObject = (value: JsonValue): value is JsonObject =>
+const isJsonObject = (value: unknown): value is JsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const hasOwn = (value: JsonObject, key: string): boolean =>
@@ -88,10 +88,12 @@ const canonicalizeDomainValue = (input: JsonValue): Uint8Array => {
 const assertEnvelopeSignature = (envelope: JsonObject): void => {
   const hasSignature = hasOwn(envelope, 'signature');
   const hasSignatures = hasOwn(envelope, 'signatures');
-  if (hasSignature === hasSignatures) domainError();
+  if (hasSignature === hasSignatures || Object.keys(envelope).length !== 2) domainError();
 
   if (hasSignature) {
-    if (typeof envelope['signature'] !== 'string') domainError();
+    const signature = envelope['signature'];
+    // V01/V02 use an opaque string in place of a signature object.
+    if (typeof signature !== 'string' && !isJsonObject(signature)) domainError();
     return;
   }
 
@@ -99,7 +101,7 @@ const assertEnvelopeSignature = (envelope: JsonObject): void => {
   if (
     !Array.isArray(signatures) ||
     signatures.length === 0 ||
-    signatures.some((signature) => typeof signature !== 'string')
+    !signatures.every(isJsonObject)
   ) {
     domainError();
   }
