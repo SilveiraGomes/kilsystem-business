@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 const REPOSITORY_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PACKAGE_ROOT = path.join(REPOSITORY_ROOT, 'packages', 'crypto-primitives');
 const SOURCE_ROOT = path.join(PACKAGE_ROOT, 'src');
+const APPROVED_RUNTIME_IMPORTS = new Set(['node:crypto']);
 
 interface PackageManifest {
   readonly name: string;
@@ -84,9 +85,14 @@ describe('crypto primitives package architecture', () => {
       'assertIJsonValue',
       'canonicalizeJcs',
       'decodeBase64Url',
+      'digestFactorVerifier',
+      'digestSignedEnvelope',
+      'digestTypedObject',
       'encodeBase64Url',
+      'encodeSha256Digest',
       'parseKilInstant',
       'parseStrictJson',
+      'sha256',
     ]);
   });
 
@@ -110,6 +116,7 @@ describe('crypto primitives package architecture', () => {
 
       for (const specifier of importedSpecifiers(sourceFile, source)) {
         const label = `${sourceFile}: ${specifier}`;
+        if (APPROVED_RUNTIME_IMPORTS.has(specifier)) continue;
         expect(specifier, label).toMatch(/^\.\.?\//);
         const resolved = resolveSourceImport(sourceFile, specifier);
         expect(resolved.startsWith(`${SOURCE_ROOT}${path.sep}`), label).toBe(true);
