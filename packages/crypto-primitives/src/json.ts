@@ -361,15 +361,16 @@ export const parseStrictJson = (input: Uint8Array, limits: JsonLimits): JsonValu
   const maxBytes = readPositiveLimit(limits, 'maxBytes');
   const maxDepth = readPositiveLimit(limits, 'maxDepth');
   if (input.byteLength > maxBytes) throwJson('JSON_LIMIT_EXCEEDED');
-  if (input.length >= 3 && input[0] === 0xef && input[1] === 0xbb && input[2] === 0xbf) {
+  // An own `byteLength` or `length` property can shadow the view's size; the copy cannot.
+  const bytes = new Uint8Array(input);
+  if (bytes.length > maxBytes) throwJson('JSON_LIMIT_EXCEEDED');
+  if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
     throw new CryptoPrimitiveError('JSON_INVALID_UTF8');
   }
 
   let source: string;
   try {
-    source = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
-      new Uint8Array(input),
-    );
+    source = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
   } catch {
     throw new CryptoPrimitiveError('JSON_INVALID_UTF8');
   }

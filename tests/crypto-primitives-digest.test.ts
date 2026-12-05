@@ -272,7 +272,11 @@ describe('S, T and V domain separation', () => {
         'DOMAIN_INVALID',
       );
     }
-    for (const factor of [new Uint8Array(31), new Uint8Array(33), 'factor']) {
+    // S6: own `length` properties cannot make a 31- or 33-byte factor pass as 32 bytes.
+    const shadowed = [new Uint8Array(31), new Uint8Array(33)].map((bytes) =>
+      Object.defineProperty(bytes, 'length', { value: 32 }),
+    );
+    for (const factor of [new Uint8Array(31), new Uint8Array(33), 'factor', ...shadowed]) {
       expectPrimitiveError(
         () => Reflect.apply(digestFactorVerifier, undefined, [{ scope: 'a' }, factor]),
         'DOMAIN_INVALID',

@@ -179,6 +179,14 @@ describe('strict JSON and I-JSON', () => {
       () => parseStrictJson(utf8('{"a":[]}'), { maxBytes: 8, maxDepth: 1 }),
       'JSON_LIMIT_EXCEEDED',
     );
+    // S6: an own property cannot shadow the byte count that the limit is applied to.
+    const shadowedLength = utf8('{"a":[]}');
+    Object.defineProperty(shadowedLength, 'byteLength', { value: 1 });
+    Object.defineProperty(shadowedLength, 'length', { value: 1 });
+    expectPrimitiveError(
+      () => parseStrictJson(shadowedLength, { maxBytes: 7, maxDepth: 2 }),
+      'JSON_LIMIT_EXCEEDED',
+    );
     for (const invalid of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
       expectPrimitiveError(
         () => parseStrictJson(utf8('null'), { maxBytes: invalid, maxDepth: 1 }),

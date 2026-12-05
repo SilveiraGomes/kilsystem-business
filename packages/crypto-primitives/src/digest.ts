@@ -179,9 +179,10 @@ export const digestFactorVerifier = (
   factor: Uint8Array,
 ): Sha256Digest => {
   const context = copyDomainValue(input);
-  if (!isJsonObject(context) || !(factor instanceof Uint8Array) || factor.length !== 32) {
-    return domainError();
-  }
+  if (!isJsonObject(context) || !(factor instanceof Uint8Array)) return domainError();
+  // An own `length` property can shadow the view's size; the copy cannot.
+  const factorBytes = new Uint8Array(factor);
+  if (factorBytes.length !== 32) return domainError();
 
   return sha256(
     concatenate([
@@ -191,7 +192,7 @@ export const digestFactorVerifier = (
       NUL,
       canonicalizeDomainValue(context),
       NUL,
-      new Uint8Array(factor),
+      factorBytes,
     ]),
   );
 };
