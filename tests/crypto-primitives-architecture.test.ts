@@ -81,9 +81,12 @@ describe('crypto primitives package architecture', () => {
 
     const publicApi = await import('../packages/crypto-primitives/src/index');
     expect(Object.keys(publicApi).sort()).toEqual([
+      'assertIJsonValue',
+      'canonicalizeJcs',
       'decodeBase64Url',
       'encodeBase64Url',
       'parseKilInstant',
+      'parseStrictJson',
     ]);
   });
 
@@ -91,7 +94,10 @@ describe('crypto primitives package architecture', () => {
     const manifest = readManifest();
 
     expect(manifest.dependencies ?? {}).toEqual({});
-    expect(manifest.devDependencies).toEqual({ typescript: 'catalog:' });
+    expect(manifest.devDependencies).toEqual({
+      canonicalize: '5.1.0',
+      typescript: 'catalog:',
+    });
   });
 
   it('[CP-A03] keeps every production import inside the approved pure graph', () => {

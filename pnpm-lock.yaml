@@ -166,6 +166,9 @@ importers:
 
   packages/crypto-primitives:
     devDependencies:
+      canonicalize:
+        specifier: 5.1.0
+        version: 5.1.0
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
@@ -1087,6 +1090,11 @@ packages:
 
   caniuse-lite@1.0.30001826:
     resolution: {integrity: sha512-wTB+9tIbLro/BCXwLuNV1meHE4L9dS6dArMDwgYfNBPMYScqClHyGunhkCSDtHhe/69Xl0sHlKgBVZ+fNsYtWA==}
+
+  canonicalize@5.1.0:
+    resolution: {integrity: sha512-bab9+WefZljqQ8jT0qRwVmTyzAUU63K97QIQD3agynIBrb6sa5M2eAy8Hv8K3p4V9+ONVYZKtGYl4Dg+/5Gumw==}
+    engines: {node: '>=22'}
+    hasBin: true
 
   chai@6.3.0:
     resolution: {integrity: sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg==}
@@ -2941,6 +2949,8 @@ snapshots:
       function-bind: 1.1.2
 
   caniuse-lite@1.0.30001826: {}
+
+  canonicalize@5.1.0: {}
 
   chai@6.3.0: {}
 

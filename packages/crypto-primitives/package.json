@@ -16,6 +16,7 @@
     "build": "tsc -p tsconfig.json"
   },
   "devDependencies": {
+    "canonicalize": "5.1.0",
     "typescript": "catalog:"
   }
 }
