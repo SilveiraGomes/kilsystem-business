@@ -18,5 +18,8 @@
   "devDependencies": {
     "canonicalize": "5.1.0",
     "typescript": "catalog:"
+  },
+  "dependencies": {
+    "@noble/curves": "2.4.0"
   }
 }

@@ -4,13 +4,20 @@ Biblioteca pura e isolada de primitivas criptográficas do perfil E1. A superfí
 pública está limitada à exportação `.` do manifesto; submódulos e auxiliares não
 são API pública.
 
-No checkpoint P1-S4 o pacote exporta Base64url estrito, instantes E1 canónicos,
+No checkpoint P1-S5 o pacote exporta Base64url estrito, instantes E1 canónicos,
 parsing JSON estrito, cópia/validação I-JSON, canonicalização JCS RFC 8785,
-SHA-256 e os digests separados nos domínios S, T e V. O
+SHA-256, os digests separados nos domínios S, T e V e verificação Ed25519
+destacada. O
 parser opera sobre bytes, detecta duplicados antes de construir objectos e aplica
 limites explícitos de tamanho e profundidade. `canonicalize` é usado apenas em
 testes diferenciais; não integra o grafo de produção. SHA-256 usa apenas a
 primitiva nativa `node:crypto` e recebe sempre bytes explícitos.
+
+`verifyEd25519({ publicKey, message, signature })` recebe `Uint8Array` com chave
+de 32 bytes, mensagem original e assinatura de 64 bytes. Devolve `true` apenas
+para Ed25519 puro com A e R canónicos, não identidade e no subgrupo primo,
+S inferior à ordem e a equação directa satisfeita. O chamador define o limite
+da mensagem e fornece a chave pública e os bytes exactos a verificar.
 
 O pacote não acede a aplicações, serviços, persistência, Electron, rede, sistema
 de ficheiros, relógio, ambiente, autenticação, autorização ou contexto empresarial.
