@@ -11,8 +11,19 @@ export interface JsonLimits {
   readonly maxDepth: number;
 }
 
-const MAX_INTEROPERABLE_INTEGER = BigInt(Number.MAX_SAFE_INTEGER);
 const NUMBER_PATTERN = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/;
+
+// Compare decimal spellings without re-rounding them through binary64.
+const normalizeDecimal = (token: string): string => {
+  const [mantissa = '', exponent = '0'] = token.toLowerCase().split('e');
+  const [integer = '', fraction = ''] = mantissa.split('.');
+  const digits = (integer.replace('-', '') + fraction).replace(/^0+/, '');
+  let end = digits.length;
+  while (end > 0 && digits[end - 1] === '0') end -= 1;
+  const scale = Number(exponent) - fraction.length + digits.length - end;
+  const sign = integer.startsWith('-') ? '-' : '';
+  return `${sign}${digits.slice(0, end)}e${scale}`;
+};
 
 const throwJson = (
   code:
@@ -46,8 +57,16 @@ const assertIJsonString = (value: string): void => {
   }
 };
 
-const assertPositiveLimit = (value: number): void => {
-  if (!Number.isSafeInteger(value) || value <= 0) throwJson('JSON_LIMIT_EXCEEDED');
+const readPositiveLimit = (limits: unknown, key: keyof JsonLimits): number => {
+  try {
+    if (limits !== null && typeof limits === 'object') {
+      const value: unknown = Object.getOwnPropertyDescriptor(limits, key)?.value;
+      if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) return value;
+    }
+  } catch {
+    return throwJson('JSON_LIMIT_EXCEEDED');
+  }
+  return throwJson('JSON_LIMIT_EXCEEDED');
 };
 
 const defineJsonProperty = (target: Record<string, JsonValue>, key: string, value: JsonValue): void => {
@@ -108,9 +127,15 @@ class StrictJsonParser {
     const value = Number(token);
     if (!Number.isFinite(value)) throwJson('JSON_NOT_IJSON');
 
-    if (!/[.eE]/.test(token)) {
-      const integer = BigInt(token);
-      if (integer < -MAX_INTEROPERABLE_INTEGER || integer > MAX_INTEROPERABLE_INTEGER) {
+    if (Number.isInteger(value) && !Number.isSafeInteger(value)) {
+      // Keep the interoperable integer range independent of the input spelling.
+      // Scientific binary64 values cannot silently change the supplied decimal digits.
+      const canonical = String(value);
+      if (
+        !/[.eE]/.test(token) ||
+        !canonical.includes('e') ||
+        normalizeDecimal(token) !== normalizeDecimal(canonical)
+      ) {
         throwJson('JSON_NOT_IJSON');
       }
     }
@@ -333,9 +358,9 @@ export const parseStrictJson = (input: Uint8Array, limits: JsonLimits): JsonValu
   if (!(input instanceof Uint8Array) || limits === null || typeof limits !== 'object') {
     throw new CryptoPrimitiveError('JSON_INVALID_SYNTAX');
   }
-  assertPositiveLimit(limits.maxBytes);
-  assertPositiveLimit(limits.maxDepth);
-  if (input.byteLength > limits.maxBytes) throwJson('JSON_LIMIT_EXCEEDED');
+  const maxBytes = readPositiveLimit(limits, 'maxBytes');
+  const maxDepth = readPositiveLimit(limits, 'maxDepth');
+  if (input.byteLength > maxBytes) throwJson('JSON_LIMIT_EXCEEDED');
   if (input.length >= 3 && input[0] === 0xef && input[1] === 0xbb && input[2] === 0xbf) {
     throw new CryptoPrimitiveError('JSON_INVALID_UTF8');
   }
@@ -350,7 +375,7 @@ export const parseStrictJson = (input: Uint8Array, limits: JsonLimits): JsonValu
   }
 
   try {
-    return new StrictJsonParser(source, limits.maxDepth).parse();
+    return new StrictJsonParser(source, maxDepth).parse();
   } catch (error: unknown) {
     if (error instanceof CryptoPrimitiveError) throw error;
     if (error instanceof RangeError) throw new CryptoPrimitiveError('JSON_LIMIT_EXCEEDED');
@@ -362,10 +387,9 @@ export const assertIJsonValue = (
   input: unknown,
   limits: Pick<JsonLimits, 'maxDepth'>,
 ): JsonValue => {
-  if (limits === null || typeof limits !== 'object') throwJson('JSON_LIMIT_EXCEEDED');
-  assertPositiveLimit(limits.maxDepth);
+  const maxDepth = readPositiveLimit(limits, 'maxDepth');
   try {
-    return copyIJsonValue(input, 0, { active: new Set<object>(), maxDepth: limits.maxDepth });
+    return copyIJsonValue(input, 0, { active: new Set<object>(), maxDepth });
   } catch (error: unknown) {
     if (error instanceof CryptoPrimitiveError) throw error;
     if (error instanceof RangeError) throw new CryptoPrimitiveError('JSON_LIMIT_EXCEEDED');

@@ -123,7 +123,18 @@ describe('strict JSON and I-JSON', () => {
     );
   });
 
-  it.each(['1e400', '-1e400', '1e-400', '9007199254740992', '-9007199254740992']) (
+  it.each([
+    '1e400',
+    '-1e400',
+    '1e-400',
+    '9007199254740992',
+    '-9007199254740992',
+    '9007199254740992.0',
+    '9007199254740993.0',
+    '9.007199254740993e15',
+    '-90071992547409930e-1',
+    '1.00000000000000001e30',
+  ]) (
     '[CP-J07] rejects numbers outside the strict input profile: %s',
     (source) => {
       expectPrimitiveError(() => parseStrictJson(utf8(source), limits), 'JSON_NOT_IJSON');
@@ -136,10 +147,26 @@ describe('strict JSON and I-JSON', () => {
     ['9007199254740991', Number.MAX_SAFE_INTEGER],
     ['333333333.33333329', 333333333.3333333],
     ['1e30', 1e30],
+    ['100.00E+28', 1e30],
     ['-0', -0],
   ])('[CP-J08] accepts binary64 boundaries with explicit expected precision: %s', (source, expected) => {
     const parsed = parseStrictJson(utf8(source), limits);
     expect(Object.is(parsed, expected)).toBe(true);
+    expect(parseStrictJson(canonicalizeJcs(parsed), limits)).toBe(expected === 0 ? 0 : expected);
+  });
+
+  it('[CP-J13] rejects limit accessors without invoking them', () => {
+    let accessed = false;
+    const accessorLimits = {
+      maxBytes: 8,
+      get maxDepth() {
+        accessed = true;
+        return 2;
+      },
+    };
+    expectPrimitiveError(() => parseStrictJson(utf8('null'), accessorLimits), 'JSON_LIMIT_EXCEEDED');
+    expectPrimitiveError(() => assertIJsonValue(null, accessorLimits), 'JSON_LIMIT_EXCEEDED');
+    expect(accessed).toBe(false);
   });
 
   it('[CP-J09] enforces byte and nesting limits at their boundaries', () => {
