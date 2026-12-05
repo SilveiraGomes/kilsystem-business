@@ -19,5 +19,9 @@ para Ed25519 puro com A e R canónicos, não identidade e no subgrupo primo,
 S inferior à ordem e a equação directa satisfeita. O chamador define o limite
 da mensagem e fornece a chave pública e os bytes exactos a verificar.
 
+`libsodium-wrappers-sumo` é dependência de desenvolvimento e serve apenas de
+oráculo independente nos testes diferenciais Ed25519. Não integra o grafo de
+produção nem a API.
+
 O pacote não acede a aplicações, serviços, persistência, Electron, rede, sistema
 de ficheiros, relógio, ambiente, autenticação, autorização ou contexto empresarial.

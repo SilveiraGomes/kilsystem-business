@@ -103,6 +103,7 @@ describe('crypto primitives package architecture', () => {
     expect(manifest.dependencies).toEqual({ '@noble/curves': '2.4.0' });
     expect(manifest.devDependencies).toEqual({
       canonicalize: '5.1.0',
+      'libsodium-wrappers-sumo': '0.8.4',
       typescript: 'catalog:',
     });
   });

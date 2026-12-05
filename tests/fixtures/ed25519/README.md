@@ -24,3 +24,38 @@ encoding. All those substitutions are expected to stop before SHA-512.
 Scalar cases at or above L also stop before SHA-512. The scalar encodings
 0 and L−1 are in range and reach verification, then fail the equation for
 that fixture. These tests do not compute signatures.
+
+## KIL adversarial vectors (S6)
+
+`kil-adversarial.json` holds 55 literal cases written by
+`kil-adversarial.generate.mjs`. The generator uses only BigInt arithmetic
+from RFC 8032 §5.1 and SHA-512 from `node:crypto`. It does not use
+`@noble/curves`, libsodium or the KIL package. Before it writes anything, it
+re-signs all ten RFC 8032 cases in `rfc8032.json` (pure, ctx and ph) from
+their published seeds. Keys come from fixed public labels and are for tests
+only. `node tests/fixtures/ed25519/kil-adversarial.generate.mjs --check`
+confirms that the committed file is current.
+
+Each case keeps the bytes and the expected verdicts of three verifiers:
+
+- KIL, under the strict profile of CRYPTO-P1-P §4.7.
+- libsodium 1.0.22 `crypto_sign_verify_detached` in its default build.
+  This check rejects blocklisted small-order encodings, S at or above L and
+  y(A) at or above p, then compares `encode([S]B − [k]A)` with R.
+- The same call after `crypto_core_ed25519_is_valid_point` has accepted
+  both A and R.
+
+The generator models all three and stops if the strict models disagree. It
+also stops if a case where libsodium accepts and KIL refuses has no recorded
+divergence. Two further fields show what the verdict would be without the
+guards: `equationHolds` for the direct equation and
+`cofactoredEquationHolds` for the cofactored one. Both use lenient decoding
+and S reduced modulo L.
+
+The cases cover message and signature changes, length boundaries, S + nL,
+mixing up pure, ctx and ph signatures, identity and small-order A and R,
+and mixed-order A, or A and R, chosen so that the equation holds. The file
+also lists the eight torsion points and seven mixed-order points used to
+check libsodium's point validation (CVE-2025-69277).
+`nonCanonicalPrimeOrderCandidates` is empty: no prime-order point has
+y < 19, so every non-canonical encoding y + p decodes to a torsion point.

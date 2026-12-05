@@ -17,6 +17,7 @@
   },
   "devDependencies": {
     "canonicalize": "5.1.0",
+    "libsodium-wrappers-sumo": "0.8.4",
     "typescript": "catalog:"
   },
   "dependencies": {
