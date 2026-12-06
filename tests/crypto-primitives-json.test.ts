@@ -343,3 +343,204 @@ describe('RFC 8785 canonicalization', () => {
     },
   );
 });
+
+// E1.07-CRYPTO-P1-T (PD-106): RV-02 and RV-05 of the independent P1-M review.
+describe('P1-T special property names and prototype safety', () => {
+  const asObject = (value: unknown): object => {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+      throw new Error('Expected a JSON object.');
+    }
+    return value;
+  };
+
+  const expectOwnFrozenData = (target: object, key: string, expected: unknown): void => {
+    const descriptor = Object.getOwnPropertyDescriptor(target, key);
+    expect(descriptor, key).toBeDefined();
+    expect(descriptor?.enumerable, key).toBe(true);
+    expect(descriptor?.writable, key).toBe(false);
+    expect(descriptor?.configurable, key).toBe(false);
+    expect(descriptor !== undefined && 'value' in descriptor, key).toBe(true);
+    expect(descriptor?.value, key).toEqual(expected);
+  };
+
+  const expectNoInheritedAdmin = (target: object): void => {
+    expect(Object.getPrototypeOf(target)).toBe(Object.prototype);
+    expect('isAdmin' in target).toBe(false);
+    expect(Reflect.get(target, 'isAdmin')).toBeUndefined();
+    expect(Reflect.get({}, 'isAdmin')).toBeUndefined();
+    expect(Object.prototype.hasOwnProperty.call(Object.prototype, 'isAdmin')).toBe(false);
+  };
+
+  const pollutionSource = '{"__proto__":{"isAdmin":true},"a":1}';
+
+  it('[P1T-J01] parses __proto__ as an own data property and keeps the prototype', () => {
+    const value = parseStrictJson(utf8(pollutionSource), limits);
+    const parsed = asObject(value);
+
+    expect(Object.keys(parsed)).toEqual(['__proto__', 'a']);
+    expectOwnFrozenData(parsed, '__proto__', { isAdmin: true });
+    expectOwnFrozenData(parsed, 'a', 1);
+    expectNoInheritedAdmin(parsed);
+    expect(Object.isFrozen(parsed)).toBe(true);
+
+    const nested = asObject(Object.getOwnPropertyDescriptor(parsed, '__proto__')?.value);
+    expect(Object.getPrototypeOf(nested)).toBe(Object.prototype);
+    expectOwnFrozenData(nested, 'isAdmin', true);
+    expect(text(canonicalizeJcs(value))).toBe(pollutionSource);
+  });
+
+  it.each([
+    ['{"__proto__":null}', ['__proto__'], '{"__proto__":null}'],
+    ['{"__proto__":[1,{"isAdmin":true}]}', ['__proto__'], '{"__proto__":[1,{"isAdmin":true}]}'],
+    ['{"z":0,"__proto__":"text"}', ['z', '__proto__'], '{"__proto__":"text","z":0}'],
+  ])('[P1T-J02] keeps the prototype for __proto__ holding %s', (source, keys, expectedJcs) => {
+    const value = parseStrictJson(utf8(source), limits);
+    const parsed = asObject(value);
+    expect(Object.keys(parsed)).toEqual(keys);
+    expect(Object.getPrototypeOf(parsed)).toBe(Object.prototype);
+    expect(Object.prototype.hasOwnProperty.call(parsed, '__proto__')).toBe(true);
+    expect(text(canonicalizeJcs(value))).toBe(expectedJcs);
+  });
+
+  it('[P1T-J03] protects nested objects and rejects duplicate __proto__ spellings', () => {
+    const parsed = asObject(
+      parseStrictJson(utf8('{"outer":{"__proto__":{"isAdmin":true}}}'), limits),
+    );
+    const outer = asObject(Object.getOwnPropertyDescriptor(parsed, 'outer')?.value);
+    expect(Object.keys(outer)).toEqual(['__proto__']);
+    expectNoInheritedAdmin(outer);
+
+    for (const duplicate of ['{"__proto__":1,"__proto__":2}', '{"__proto__":1,"\\u005f_proto__":2}']) {
+      expectPrimitiveError(
+        () => parseStrictJson(utf8(duplicate), limits),
+        'JSON_DUPLICATE_PROPERTY',
+      );
+    }
+  });
+
+  it('[P1T-J04] treats constructor, toJSON and other built-in names as literal own data', () => {
+    const source =
+      '{"constructor":{"prototype":{"isAdmin":true}},"hasOwnProperty":1,"toJSON":"literal",' +
+      '"valueOf":false,"toString":null,"prototype":0,"__defineGetter__":"x","__lookupGetter__":[]}';
+    const value = parseStrictJson(utf8(source), limits);
+    const parsed = asObject(value);
+
+    expectOwnFrozenData(parsed, 'constructor', { prototype: { isAdmin: true } });
+    expectOwnFrozenData(parsed, 'hasOwnProperty', 1);
+    expectOwnFrozenData(parsed, 'toJSON', 'literal');
+    expectOwnFrozenData(parsed, 'valueOf', false);
+    expectOwnFrozenData(parsed, 'toString', null);
+    expectOwnFrozenData(parsed, 'prototype', 0);
+    expectOwnFrozenData(parsed, '__defineGetter__', 'x');
+    expectOwnFrozenData(parsed, '__lookupGetter__', []);
+    expectNoInheritedAdmin(parsed);
+    expect(text(canonicalizeJcs(value))).toBe(
+      '{"__defineGetter__":"x","__lookupGetter__":[],"constructor":{"prototype":{"isAdmin":true}},' +
+        '"hasOwnProperty":1,"prototype":0,"toJSON":"literal","toString":null,"valueOf":false}',
+    );
+  });
+
+  it('[P1T-J05] copies runtime objects with an own __proto__ without changing prototypes', () => {
+    const fromJsonParse: unknown = JSON.parse(pollutionSource);
+    const nullPrototype = Object.create(null) as object;
+    Object.defineProperty(nullPrototype, '__proto__', {
+      value: { isAdmin: true },
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+    Object.defineProperty(nullPrototype, 'a', { value: 1, enumerable: true });
+
+    for (const input of [fromJsonParse, nullPrototype]) {
+      const copied = asObject(assertIJsonValue(input, { maxDepth: 4 }));
+      expect(copied).not.toBe(input);
+      expect(Object.keys(copied)).toEqual(['__proto__', 'a']);
+      expectOwnFrozenData(copied, '__proto__', { isAdmin: true });
+      expectNoInheritedAdmin(copied);
+      expect(text(canonicalizeJcs(input as JsonValue))).toBe(pollutionSource);
+    }
+    expect(Object.getPrototypeOf(nullPrototype)).toBeNull();
+  });
+});
+
+describe('P1-T runtime I-JSON, array and escape boundaries', () => {
+  it.each([
+    ['lone high surrogate', '\ud800'],
+    ['lone low surrogate', '\udc00'],
+    ['high surrogate inside text', 'a\udbffb'],
+    ['two high surrogates', '\ud800\ud800'],
+    ['low before high', '\udc00\ud800'],
+  ])('[P1T-J06] rejects a %s in runtime strings, keys and arrays', (_label, value) => {
+    expectPrimitiveError(() => assertIJsonValue(value, { maxDepth: 2 }), 'JSON_NOT_IJSON');
+    expectPrimitiveError(() => assertIJsonValue([value], { maxDepth: 2 }), 'JSON_NOT_IJSON');
+    expectPrimitiveError(() => assertIJsonValue({ [value]: 1 }, { maxDepth: 2 }), 'JSON_NOT_IJSON');
+    expectPrimitiveError(() => canonicalizeJcs(value), 'JCS_INVALID_VALUE');
+    expectPrimitiveError(() => canonicalizeJcs({ [value]: 1 }), 'JCS_INVALID_VALUE');
+  });
+
+  it('[P1T-J07] computes astral code points before the noncharacter test', () => {
+    // U+1FDD0 and U+1FDEF are ordinary; only their BMP namesakes are noncharacters.
+    for (const value of ['\u{1fdd0}', '\u{1fdef}', '\u{10000}', '\u{10fffd}']) {
+      expect(assertIJsonValue(value, { maxDepth: 1 })).toBe(value);
+      expect(assertIJsonValue({ [value]: value }, { maxDepth: 2 })).toEqual({ [value]: value });
+      expect(parseStrictJson(utf8(JSON.stringify(value)), limits)).toBe(value);
+      const escaped = `"\\u${value.charCodeAt(0).toString(16)}\\u${value.charCodeAt(1).toString(16)}"`;
+      expect(parseStrictJson(utf8(escaped), limits)).toBe(value);
+    }
+    for (const value of ['\u{1fffe}', '\u{1ffff}', '\u{10ffff}']) {
+      expectPrimitiveError(() => assertIJsonValue(value, { maxDepth: 1 }), 'JSON_NOT_IJSON');
+      expectPrimitiveError(
+        () => parseStrictJson(utf8(JSON.stringify(value)), limits),
+        'JSON_NOT_IJSON',
+      );
+    }
+  });
+
+  it('[P1T-J08] rejects arrays with extra keys, hidden or accessor elements and foreign prototypes', () => {
+    class ArraySubclass extends Array<number> {}
+    const hiddenElement = [1, 2];
+    Object.defineProperty(hiddenElement, '1', { value: 2, enumerable: false });
+    const accessorElement = [1];
+    Object.defineProperty(accessorElement, '0', { get: () => 1, enumerable: true });
+    const nullPrototype = [1];
+    Object.setPrototypeOf(nullPrototype, null);
+    const pollutedPrototype = [1];
+    Object.setPrototypeOf(pollutedPrototype, { isAdmin: true });
+
+    for (const input of [
+      Object.assign([1], { x: 1 }),
+      Object.assign([1], { [Symbol('hidden')]: 1 }),
+      hiddenElement,
+      accessorElement,
+      ArraySubclass.from([1]),
+      nullPrototype,
+      pollutedPrototype,
+    ]) {
+      expect(Array.isArray(input)).toBe(true);
+      expectPrimitiveError(() => assertIJsonValue(input, { maxDepth: 2 }), 'JSON_NOT_IJSON');
+      expectPrimitiveError(
+        () => Reflect.apply(canonicalizeJcs, undefined, [input]),
+        'JCS_INVALID_VALUE',
+      );
+    }
+    expect(assertIJsonValue([1, [2]], { maxDepth: 2 })).toEqual([1, [2]]);
+  });
+
+  it('[P1T-J09] rejects every raw control byte up to 0x1f and accepts 0x20 and 0x7f', () => {
+    for (let byte = 0x00; byte <= 0x1f; byte += 1) {
+      expectPrimitiveError(
+        () => parseStrictJson(new Uint8Array([0x22, byte, 0x22]), limits),
+        'JSON_INVALID_SYNTAX',
+      );
+    }
+    expect(parseStrictJson(new Uint8Array([0x22, 0x20, 0x22]), limits)).toBe(' ');
+    expect(parseStrictJson(new Uint8Array([0x22, 0x7f, 0x22]), limits)).toBe('\u007f');
+  });
+
+  it.each(['"\\u12G4"', '"\\u 123"', '"\\u+123"', '"\\u-123"', '"\\u0x12"', '"\\uZZZZ"', '"\\u12"'])(
+    '[P1T-J10] requires exactly four hexadecimal digits in %s',
+    (source) => {
+      expectPrimitiveError(() => parseStrictJson(utf8(source), limits), 'JSON_INVALID_SYNTAX');
+    },
+  );
+});
