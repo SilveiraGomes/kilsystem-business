@@ -21,6 +21,8 @@ D-280 aprovada; PD-106 e PD-107 encerradas.
 
 Parser e canonicalizador inalterados. Próximo passo: revisão independente PD-109-M.
 
+**Validação.** `pnpm.cmd check` do commit documental `7f2d185`, numa worktree isolada, saiu com 0: 2.062 aprovados + 2 falhas esperadas, 13 builds e zero *timeouts*. Houve 39 avisos PD-65 com 6 desistências, e os 9 caminhos estavam ausentes no fim. Worktree e simulações removidas (D-128).
+
 **Pendências:**
 - merge desta branch documental;
 - DP-SEC-01 a 03 e a tarefa de implementação da CRYPTO-SEC-01;
