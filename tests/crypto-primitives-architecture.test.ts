@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 const REPOSITORY_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PACKAGE_ROOT = path.join(REPOSITORY_ROOT, 'packages', 'crypto-primitives');
 const SOURCE_ROOT = path.join(PACKAGE_ROOT, 'src');
-const APPROVED_RUNTIME_IMPORTS = new Set(['node:crypto']);
+const APPROVED_RUNTIME_IMPORTS = new Set(['node:crypto', '@noble/curves/ed25519.js']);
 
 interface PackageManifest {
   readonly name: string;
@@ -93,15 +93,17 @@ describe('crypto primitives package architecture', () => {
       'parseKilInstant',
       'parseStrictJson',
       'sha256',
+      'verifyEd25519',
     ]);
   });
 
   it('[CP-A02] keeps production and test dependencies in their approved roles', () => {
     const manifest = readManifest();
 
-    expect(manifest.dependencies ?? {}).toEqual({});
+    expect(manifest.dependencies).toEqual({ '@noble/curves': '2.4.0' });
     expect(manifest.devDependencies).toEqual({
       canonicalize: '5.1.0',
+      'libsodium-wrappers-sumo': '0.8.4',
       typescript: 'catalog:',
     });
   });
