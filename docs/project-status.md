@@ -1,5 +1,27 @@
 # Estado do projecto
 
+Verificação de 2026-12-06 na revisão independente **[E1.07-CRYPTO-SEC-01-M](tasks/E1.07-CRYPTO-SEC-01-M.md)** da remediação PD-108. Objecto: branch técnica `chore/e107-crypto-sec-01` em `4259070`, com a D-282, não alterada. Base desta branch documental: `origin/main` `3fabca5` (PR #73). Revisor numa sessão diferente da do autor.
+
+**Resultados:**
+- lock igual ao inventário aprovado (15 saem, 18 entram, 445 → 448); cenário D reproduzido de forma independente, **byte a byte igual** (`3282022D…`);
+- 18/18 integridades iguais às do registo npm; licenças MIT e BlueOak-1.0.0; transitivas dentro dos intervalos publicados; publicadores inalterados;
+- `audit` de 6 advisories para **0** e `audit --prod` com 0;
+- lint idêntico ao da base (0/0, as mesmas 3 supressões); `check` 2/2 com saída 0 (2.062 + 2, 13 builds); `dist/` byte a byte iguais aos da base; `test:desktop` 6/6; *smoke*; `cross-env` e `cross-spawn` iguais nos casos do projecto;
+- deriva `@babel/*` só sob o `@testing-library/dom`. Causa verificada: qualquer `pnpm update -r --depth Infinity` volta a resolver esse *peer* auto-instalado, mesmo com um alvo sem efeito;
+- *timeouts* H16, `[L-C3-01]` e `[S41]` não reproduzidos. A base sem remediação teve 4 *timeouts* da mesma classe numa suite completa (PD-65).
+
+**Achado médio RV-SEC01M-01:** a branch técnica tem conflito com a `main` actual em `docs/project-status.md`, em dois blocos (o topo e as linhas PD-108/PD-109). A menor correcção é um merge da `main` na branch, resolvido como na §11 da revisão, e foi demonstrada numa worktree descartável.
+
+**Veredictos:** GO para integridade do lock, advisories, regressão e deriva transitiva; GO com ressalva para estabilidade (PD-65); **NO-GO para integração no estado actual**, e GO condicional depois da correcção da RV-SEC01M-01 e do GO do responsável. Sem merge. PD-108 e PD-19 continuam abertas.
+
+**Pendências:**
+- GO do responsável sobre esta revisão e autorização da correcção da RV-SEC01M-01 na branch técnica;
+- merge da branch técnica e desta branch documental; a segunda a entrar terá conflito só no topo deste ficheiro;
+- nota datada na SEC-01 §8.4 sobre a causa da deriva (RV-SEC01M-02);
+- PD-109 (DP-N1 a DP-N4), homologação externa, PD-65.
+
+Consumidores e uso operacional da CRYPTO-P1 continuam em **NO-GO**. Plataforma Central, Migração 12, D4 e D3-A não foram iniciados.
+
 Verificação de 2026-12-06 na revisão independente **[E1.07-CRYPTO-PD109-M](tasks/E1.07-CRYPTO-PD109-M.md)** da política numérica JSON/JCS (PD-109). Base: `origin/main` `307d1d1` (PR #72). Revisor diferente do autor da PD-109.
 
 **Método.** Oráculo próprio em Python, só com aritmética inteira exacta: arredondamento binary64 e `Number::toString` com a Nota 2 reimplementados de raiz. Não reutiliza a sonda do autor. O parser actual foi exercido numa cópia literal de `json.ts` (`2f3305ad…b602`), e o `float`/`repr` do Python serve de segunda opinião.
