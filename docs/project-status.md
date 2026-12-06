@@ -14,8 +14,10 @@ Verificação de 2026-12-06 na revisão independente **[E1.07-CRYPTO-SEC-01-M](t
 
 **Veredictos:** GO para integridade do lock, advisories, regressão e deriva transitiva; GO com ressalva para estabilidade (PD-65); **NO-GO para integração no estado actual**, e GO condicional depois da correcção da RV-SEC01M-01 e do GO do responsável. Sem merge. PD-108 e PD-19 continuam abertas.
 
+**Correcção autorizada (§18 da revisão).** Com autorização do responsável, a RV-SEC01M-01 foi corrigida na branch técnica com o merge `c78344e` (pais `4259070` e `3fabca5`, árvore igual à da demonstração). `merge-tree` contra a `main` sai com 0; `check` com saída 0 (2.062 + 2, 13 builds, zero *timeouts*); `audit` e `audit --prod` com 0; `test:desktop` 6/6; *smoke*. Publicada por *fast-forward*; a `main` continua em `3fabca5`.
+
 **Pendências:**
-- GO do responsável sobre esta revisão e autorização da correcção da RV-SEC01M-01 na branch técnica;
+- GO do responsável sobre esta revisão e merge da branch técnica (`c78344e`);
 - merge da branch técnica e desta branch documental; a segunda a entrar terá conflito só no topo deste ficheiro;
 - nota datada na SEC-01 §8.4 sobre a causa da deriva (RV-SEC01M-02);
 - PD-109 (DP-N1 a DP-N4), homologação externa, PD-65.
