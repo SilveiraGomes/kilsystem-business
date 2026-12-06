@@ -19,6 +19,15 @@ Verificação de 2026-12-06 na revisão independente **[E1.07-CRYPTO-PD109-M](ta
 
 **GO para propor a tarefa de implementação**, depois das decisões do responsável. **NO-GO** para alterar o parser sem essa tarefa e nova revisão. Consumidores e uso operacional continuam em **NO-GO**. Sem alteração de código, testes ou dependências. Sem merge.
 
+**Validação.** `pnpm.cmd check` do commit documental `5ab122a`, numa worktree isolada, saiu com 0 em 215 s: 2.062 aprovados + 2 falhas esperadas, 13 builds e zero *timeouts*. Houve 39 avisos PD-65 com 6 desistências, e os 9 caminhos estavam ausentes no fim. Worktree removida (D-128).
+
+**Pendências:**
+- merge desta branch documental, depois do GO do responsável sobre a revisão;
+- decisões DP-N1, DP-N2 (confirmando a leitura da D-281, RV-PD109M-05) e DP-N4, e registo da DP-N3 como decidida pela E1-R §6;
+- notas datadas na PD-109 (RV-PD109M-01, -03, -04, -07);
+- tarefa de implementação da PD-109 com RV-PD109M-02 e os vectores desta revisão;
+- PD-108; homologação externa; PD-65.
+
 Verificação de 2026-12-06 na **[E1.07-CRYPTO-PD108-PD109](tasks/E1.07-CRYPTO-PD108-PD109.md)**, preparação da PD-108 e da PD-109. Fica registada a **[D-281](decisions.md)**.
 
 **Estado da `main`.** A `origin/main` é `a304c31d3b24ca1d812b549c46d962c39d7a0f5b`. Foram integrados, pela ordem pedida e sem duplicados:
