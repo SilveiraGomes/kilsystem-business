@@ -1,5 +1,7 @@
 # Estado do projecto
 
+**Fecho CRYPTO-SEC-01 / PD-108 (2026-12-06).** A revisão independente [E1.07-CRYPTO-SEC-01-M](tasks/E1.07-CRYPTO-SEC-01-M.md) confirmou GO para integridade do lock, remediação de seis advisories, regressão e deriva transitiva; o achado RV-SEC01M-01 foi corrigido em `c78344e`. A implementação foi integrada no PR [#74](https://github.com/SilveiraGomes/kilsystem-business/pull/74), merge `367fcc143184051e478f515b0a2837353caf109e`, com `audit` e `audit --prod` a 0 advisories. PD-108 e PD-19 encerradas tecnicamente pela integração; PD-65, homologação externa e bloqueio de consumidores operacionais permanecem. A revisão documental foi integrada por registo preservado de `docs/e107-crypto-sec-01-m`, evitando conflito de `project-status.md`.
+
 Verificação de 2026-12-06 na implementação **[E1.07-CRYPTO-SEC-01](tasks/E1.07-CRYPTO-SEC-01.md#8-implementação-2026-12-06)** (PD-108), autorizada pelo mandato «Missão B» e registada como **[D-282](decisions.md)**. Base: `origin/main` `307d1d1` (PR #72). Branch técnica `chore/e107-crypto-sec-01`, sem merge.
 
 **Implementação.** Cenário D em dois passos, numa worktree exclusiva fora da raiz. Fora de `docs/` só mudou o `pnpm-lock.yaml` (commit `34ee573`, 207 linhas). Sem alteração de código de produção, APIs, manifestos ou testes, e sem consumidores activados.
