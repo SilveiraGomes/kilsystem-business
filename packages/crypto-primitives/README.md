@@ -4,7 +4,7 @@ Biblioteca pura e isolada de primitivas criptográficas do perfil E1. A superfí
 pública está limitada à exportação `.` do manifesto; submódulos e auxiliares não
 são API pública.
 
-No checkpoint P1-S5 o pacote exporta Base64url estrito, instantes E1 canónicos,
+Desde a CRYPTO-P1 (S1–S6, integrada na `main` e ratificada pela D-280) o pacote exporta Base64url estrito, instantes E1 canónicos,
 parsing JSON estrito, cópia/validação I-JSON, canonicalização JCS RFC 8785,
 SHA-256, os digests separados nos domínios S, T e V e verificação Ed25519
 destacada. O
@@ -25,3 +25,7 @@ produção nem a API.
 
 O pacote não acede a aplicações, serviços, persistência, Electron, rede, sistema
 de ficheiros, relógio, ambiente, autenticação, autorização ou contexto empresarial.
+
+Estado (D-280): sem consumidores; uso operacional e homologação criptográfica
+externa continuam bloqueados. Não há garantia de tempo constante. A política
+numérica do parser ainda não está ratificada.
