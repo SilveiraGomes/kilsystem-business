@@ -389,3 +389,139 @@ describe('S, T and V domain separation', () => {
     );
   });
 });
+
+// E1.07-CRYPTO-P1-T (PD-106): RV-04 of the independent P1-M review.
+describe('P1-T S and T header and signature-form rejections', () => {
+  type JsonRecord = Readonly<Record<string, JsonValue>>;
+  const typedType = 'kil/factor-state/v1';
+  const typedObject: JsonRecord = {
+    profile: 'kil/e1/v1',
+    message_type: typedType,
+    factor_sequence: '10',
+  };
+  const signed: JsonRecord = registrationEnvelope.signed;
+  const signatureObject = { algorithm: 'ed25519', key_id: 'issuer', value: 'AA' } as const;
+
+  const without = (value: JsonRecord, key: string): JsonRecord =>
+    Object.fromEntries(Object.entries(value).filter(([name]) => name !== key));
+  const envelopes = (header: JsonRecord): readonly JsonValue[] => [
+    { signed: header, signature: 'synthetic-signature' },
+    { signed: header, signature: signatureObject },
+    { signed: header, signatures: [signatureObject] },
+  ];
+
+  const invalidProfiles: readonly (readonly [string, (value: JsonRecord) => JsonRecord])[] = [
+    ['missing', (value) => without(value, 'profile')],
+    ['next version', (value) => ({ ...value, profile: 'kil/e1/v2' })],
+    ['upper case', (value) => ({ ...value, profile: 'KIL/E1/V1' })],
+    ['trailing space', (value) => ({ ...value, profile: 'kil/e1/v1 ' })],
+    ['trailing NUL', (value) => ({ ...value, profile: 'kil/e1/v1\0' })],
+    ['empty', (value) => ({ ...value, profile: '' })],
+    ['number', (value) => ({ ...value, profile: 1 })],
+    ['null', (value) => ({ ...value, profile: null })],
+    ['object', (value) => ({ ...value, profile: { value: 'kil/e1/v1' } })],
+  ];
+
+  it('[P1T-D01] accepts the unchanged S and T controls', () => {
+    expect(encoded(digestTypedObject(typedType, typedObject))).toBe(
+      encoded(digestTypedObject(typedType, { ...typedObject })),
+    );
+    for (const envelope of envelopes(signed)) {
+      expect(digestSignedEnvelope(envelope)).toEqual(sha256(canonicalizeJcs(envelope)));
+    }
+  });
+
+  it.each(invalidProfiles)('[P1T-D02] rejects a %s profile in T and S', (_label, change) => {
+    expectPrimitiveError(() => digestTypedObject(typedType, change(typedObject)), 'DOMAIN_INVALID');
+    for (const envelope of envelopes(change(signed))) {
+      expectPrimitiveError(() => digestSignedEnvelope(envelope), 'DOMAIN_INVALID');
+    }
+  });
+
+  const invalidObjectMessageTypes: readonly (readonly [string, JsonValue | undefined])[] = [
+    ['missing', undefined],
+    ['number', 1],
+    ['boolean', true],
+    ['null', null],
+    ['array', ['kil/factor-state/v1']],
+    ['object', { value: 'kil/factor-state/v1' }],
+    ['empty', ''],
+    ['NUL inside', 'kil/factor\0state/v1'],
+    ['NUL at the end', 'kil/factor-state/v1\0'],
+    ['Latin-1', 'kil/factor-staté/v1'],
+    ['BMP non-ASCII', 'kil/factor-state/v1€'],
+    ['astral', 'kil/factor-state/v1\u{1f600}'],
+    ['first non-ASCII (U+0080)', 'kil/factor-state/v1\u0080'],
+  ];
+
+  it.each(invalidObjectMessageTypes)(
+    '[P1T-D03] rejects a %s message_type in the S signed header',
+    (_label, messageType) => {
+      const header =
+        messageType === undefined
+          ? without(signed, 'message_type')
+          : { ...signed, message_type: messageType };
+      for (const envelope of envelopes(header)) {
+        expectPrimitiveError(() => digestSignedEnvelope(envelope), 'DOMAIN_INVALID');
+      }
+    },
+  );
+
+  it.each(invalidObjectMessageTypes)(
+    '[P1T-D04] rejects a %s message_type in the T object',
+    (_label, messageType) => {
+      const object =
+        messageType === undefined
+          ? without(typedObject, 'message_type')
+          : { ...typedObject, message_type: messageType };
+      expectPrimitiveError(() => digestTypedObject(typedType, object), 'DOMAIN_INVALID');
+      if (typeof messageType === 'string') {
+        // Parameter and object agree, so only the ASCII and NUL rules can reject.
+        expectPrimitiveError(() => digestTypedObject(messageType, object), 'DOMAIN_INVALID');
+      }
+    },
+  );
+
+  it.each([
+    ['undefined', undefined],
+    ['null', null],
+    ['number', 1],
+    ['boolean', true],
+    ['array', [typedType]],
+    ['object', { value: typedType }],
+  ] as const)(
+    '[P1T-D05] rejects a T message_type parameter that is a %s',
+    (_label, messageType) => {
+      expectPrimitiveError(
+        () => Reflect.apply(digestTypedObject, undefined, [messageType, typedObject]),
+        'DOMAIN_INVALID',
+      );
+    },
+  );
+
+  it.each([
+    ['another type', 'kil/factor-state/v1', 'kil/factor-verifier-registration/v1'],
+    ['another version', 'kil/factor-state/v1', 'kil/factor-state/v2'],
+    ['upper case', 'kil/factor-state/v1', 'KIL/FACTOR-STATE/V1'],
+    ['trailing space', 'kil/factor-state/v1', 'kil/factor-state/v1 '],
+    ['prefix', 'kil/factor-state/v1', 'kil/factor-state'],
+  ])('[P1T-D06] rejects a T parameter and object message_type that differ by %s', (_label, left, right) => {
+    expectPrimitiveError(
+      () => digestTypedObject(left, { ...typedObject, message_type: right }),
+      'DOMAIN_INVALID',
+    );
+    expectPrimitiveError(
+      () => digestTypedObject(right, { ...typedObject, message_type: left }),
+      'DOMAIN_INVALID',
+    );
+  });
+
+  it('[P1T-D07] rejects an empty signatures list and accepts a one-member list', () => {
+    expectPrimitiveError(
+      () => digestSignedEnvelope({ signed, signatures: [] }),
+      'DOMAIN_INVALID',
+    );
+    const single = { signed, signatures: [signatureObject] };
+    expect(digestSignedEnvelope(single)).toEqual(sha256(canonicalizeJcs(single)));
+  });
+});

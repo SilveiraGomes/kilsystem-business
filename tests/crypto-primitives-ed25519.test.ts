@@ -156,3 +156,110 @@ describe('strict detached Ed25519', () => {
     expect(input).toEqual(valid);
   });
 });
+
+// E1.07-CRYPTO-P1-T (PD-106): RV-03 and RV-06 of the independent P1-M review.
+describe('P1-T lengths after the defensive copy', () => {
+  const withOwnLength = (bytes: Uint8Array, length: number): Uint8Array =>
+    Object.defineProperty(bytes, 'length', { value: length });
+  const withOwnSizes = (bytes: Uint8Array, length: number): Uint8Array =>
+    Object.defineProperty(withOwnLength(bytes, length), 'byteLength', { value: length });
+  const appendZero = (bytes: Uint8Array): Uint8Array => Uint8Array.from([...bytes, 0]);
+  const dropLast = (bytes: Uint8Array): Uint8Array => Uint8Array.from(bytes.subarray(0, -1));
+
+  class LengthLie extends Uint8Array {}
+  Object.defineProperty(LengthLie.prototype, 'length', { get: () => 64 });
+  const realBytes = (view: Uint8Array): Uint8Array => new Uint8Array(view.buffer.slice(0));
+
+  it('[P1T-E01] uses a control signature whose last byte is zero', () => {
+    // A verifier that ignores the copied length reads the same S from 63, 64 or 65 bytes.
+    expect(valid.signature.length).toBe(64);
+    expect(valid.signature[63]).toBe(0);
+    expect(verifyEd25519(valid)).toBe(true);
+    expect(verifyEd25519({ ...valid, signature: appendZero(valid.signature).subarray(0, 64) }))
+      .toBe(true);
+  });
+
+  it.each([
+    ['65 bytes with own length 64', () => withOwnLength(appendZero(valid.signature), 64)],
+    ['63 bytes with own length 64', () => withOwnLength(dropLast(valid.signature), 64)],
+    ['65 bytes with own length and byteLength 64', () => withOwnSizes(appendZero(valid.signature), 64)],
+    ['63 bytes with own length and byteLength 64', () => withOwnSizes(dropLast(valid.signature), 64)],
+    ['65 bytes in a subclass reporting length 64', () => LengthLie.from(appendZero(valid.signature))],
+    ['63 bytes in a subclass reporting length 64', () => LengthLie.from(dropLast(valid.signature))],
+  ])('[P1T-E02] rejects a signature of %s by its verdict', (_label, build) => {
+    const signature = build();
+    const before = realBytes(signature);
+    expect(before.length).not.toBe(64);
+    expect(signature.length).toBe(64);
+    expect(verifyEd25519({ ...valid, signature })).toBe(false);
+    expect(realBytes(signature)).toEqual(before);
+  });
+
+  it.each([
+    ['33 bytes with own length 32', () => withOwnLength(appendZero(valid.publicKey), 32)],
+    ['31 bytes with own length 32', () => withOwnLength(dropLast(valid.publicKey), 32)],
+    ['33 bytes with own length and byteLength 32', () => withOwnSizes(appendZero(valid.publicKey), 32)],
+  ])('[P1T-E03] rejects a public key of %s by its verdict', (_label, build) => {
+    const publicKey = build();
+    expect(publicKey.length).toBe(32);
+    expect(verifyEd25519({ ...valid, publicKey })).toBe(false);
+  });
+
+  it('[P1T-E04] hashes the real message bytes whatever its own length says', () => {
+    expect(valid.message.length).toBe(1);
+    expect(verifyEd25519({ ...valid, message: withOwnLength(Uint8Array.from(valid.message), 0) }))
+      .toBe(true);
+    expect(verifyEd25519({ ...valid, message: withOwnLength(appendZero(valid.message), 1) }))
+      .toBe(false);
+    expect(verifyEd25519({ ...valid, message: withOwnLength(new Uint8Array(0), 1) })).toBe(false);
+  });
+});
+
+describe('P1-T runtime byte types and a missing message', () => {
+  const emptyMessageVector = rfc8032.find(({ id }) => id === '7.1 TEST 1');
+  if (!emptyMessageVector || emptyMessageVector.message !== '') {
+    throw new Error('Missing the RFC 8032 empty-message fixture.');
+  }
+  const empty = decodeVector(emptyMessageVector);
+
+  it('[P1T-E05] accepts the empty-message control as Uint8Array and Buffer', () => {
+    expect(verifyEd25519(empty)).toBe(true);
+    expect(
+      verifyEd25519({
+        publicKey: Uint8Array.from(empty.publicKey),
+        message: new Uint8Array(0),
+        signature: Uint8Array.from(empty.signature),
+      }),
+    ).toBe(true);
+  });
+
+  it.each([
+    ['publicKey', () => Uint8ClampedArray.from(empty.publicKey)],
+    ['publicKey', () => Int8Array.from(empty.publicKey, (byte) => (byte << 24) >> 24)],
+    ['signature', () => Uint8ClampedArray.from(empty.signature)],
+    ['signature', () => new DataView(Uint8Array.from(empty.signature).buffer)],
+    ['message', () => new DataView(new ArrayBuffer(0))],
+    ['message', () => new Uint8ClampedArray(0)],
+    ['message', () => new Int8Array(0)],
+    ['message', () => new Uint16Array(0)],
+  ] as const)('[P1T-E06] rejects %s carried by another ArrayBufferView', (field, build) => {
+    const view = build();
+    expect(ArrayBuffer.isView(view)).toBe(true);
+    expect(view instanceof Uint8Array).toBe(false);
+    expect(Reflect.apply(verifyEd25519, undefined, [{ ...empty, [field]: view }])).toBe(false);
+  });
+
+  it.each([
+    ['absent', { publicKey: empty.publicKey, signature: empty.signature }],
+    ['undefined', { ...empty, message: undefined }],
+    ['null', { ...empty, message: null }],
+    ['zero', { ...empty, message: 0 }],
+    ['an empty string', { ...empty, message: '' }],
+    ['inherited', Object.assign(Object.create({ message: empty.message }) as object, {
+      publicKey: empty.publicKey,
+      signature: empty.signature,
+    })],
+  ])('[P1T-E07] rejects a valid empty-message signature when the message is %s', (_label, input) => {
+    expect(Reflect.apply(verifyEd25519, undefined, [input])).toBe(false);
+  });
+});
