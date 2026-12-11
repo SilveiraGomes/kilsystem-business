@@ -1,5 +1,14 @@
 # Estado do projecto
 
+**SM-0 — caderno de requisitos do Supermercado/POS (2026-12-11), proposta documental.** Branch `docs/sm-0-supermarket-requirements`, criada a partir de `main` = `origin/main` = `9030e6e` (a `main` local foi actualizada só por *fast-forward* a partir de `307d1d1`). Documentos: [SM-0](tasks/SM-0.md), [SM-0-decisions](tasks/SM-0-decisions.md), [SM-0-flows](tasks/SM-0-flows.md), [SM-0-ui-map](tasks/SM-0-ui-map.md) e [SM-0-dependencies](tasks/SM-0-dependencies.md).
+- Âmbito: só análise e documentação. Sem tabelas, migrações, código POS, endpoints, alterações ao parser criptográfico nem à interface desktop. Não inicia D3-A, D4 nem E1.08 e não activa autoridade empresarial.
+- Fiscalidade de Angola: o Decreto Executivo n.º 683/25 foi lido no Diário da República (cópia digitalizada); o Decreto Presidencial n.º 71/25 e o calendário da facturação electrónica foram lidos só em fontes secundárias; as páginas do portal da AGT não foram lidas (não verificado). Pendências PI-01 a PI-10 em [SM-0 §12.9](tasks/SM-0.md#129-pendências-de-interpretação). O piloto fica «SEM VALOR FISCAL».
+- Resposta à pergunta de segurança ([SM-0-dependencies §3](tasks/SM-0-dependencies.md#3-resposta-é-possível-operacionalizar-o-pos-local-de-uma-loja-com-autenticação-e-rbac-locais-sem-activar-a-autoridade-criptográfica-central)): com operadores reais, **não** nos contratos aprovados (D3-A, D4, E1.07-E/F, E1.08, PD-09; a primeira AE exige certificação central, D-272/D-276). Como demonstração com *fixtures*, sim. Operadores reais antes da Plataforma Central exigem decisão nova (DP-SM0-27).
+- GO condicionado ao design das telas; NO-GO à persistência SM até à DP-SM0-25 (numeração face à «Migração 12») e ao POS operacional.
+- **Divergência registada, sem PD nova:** a branch `docs/e107-crypto-sec-01-m` tem 4 commits documentais (`7f527a6` a `165599e`) fora da `main`; não foi alterada. A reconciliação fica fora do âmbito da SM-0.
+- Validação (verificado, Node.js 24.22.3): `pnpm.cmd check` com saída 0 (38 ficheiros de teste, 2 177 aprovados e 2 falhas esperadas, 13 *builds*); `git diff --check` limpo, incluindo os ficheiros novos; 503 ligações e âncoras verificadas sem falhas. Detalhe em [SM-0-dependencies §8](tasks/SM-0-dependencies.md#8-validação-desta-entrega).
+- Gate seguinte: revisão independente **SM-0-M** e decisões do responsável sobre as DP-SM0 bloqueantes. Sem merge.
+
 **Fecho da PD-109-I e da revisão PD-109-I-M, D-284 (2026-12-11).** O responsável deu GO à PD-109-I, que foi integrada pelo PR #76: merge `a52b032b1a4be681bffda2d12b562cb1a8f1c73e`, cabeça `57dca1c`. A decisão está registada como **[D-284](decisions.md)**.
 - RV-01: fechado por `6109957` (mutação A2 detectada pelo resultado).
 - RV-02: fechado por `57dca1c` (documentação corrigida). Ambos foram conferidos por um revisor independente ([PD-109-I-M §13](tasks/E1.07-CRYPTO-PD109-I-M.md)).
