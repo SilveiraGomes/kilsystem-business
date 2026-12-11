@@ -1,6 +1,18 @@
 # Estado do projecto
 
-**SM-0-R1 — correcção dirigida da SM-0 após a revisão independente SM-0-M; D-285 (2026-12-11).**
+**SM-0-M-INT — fecho e integração documental da revisão SM-0-M; D-286 (2026-12-11).**
+- **Integração:** o PR #78 (SM-0 e SM-0-R1) está na `main` (merge `c4b89f4`). A branch da revisão `docs/sm-0-m-review` (`f12a3b7`) foi reconciliada com a `main` por merge (`200ff9f`), sem *rebase* nem *force push*. A [SM-0-M](tasks/SM-0-M.md) fica preservada sem alteração, com nota de encerramento. O registo está em [SM-0-M-INT](tasks/SM-0-M-INT.md). O PR próprio fica por abrir, **sem merge**.
+- **[D-286](decisions.md):**
+  - integração documental aprovada;
+  - CX-03 na D1 só com supervisor simulado, o que resolve a divergência registada abaixo;
+  - distribuição D1/D2/PF aceite como referência de planeamento revisível;
+  - PI-01 a PI-12 mantidas como pendências de investigação;
+  - **GO para a SM-UX isolada**, dentro da fronteira de [SM-0-dependencies §3.5](tasks/SM-0-dependencies.md#35-fronteira-entre-protótipo-demonstrativo-testes-e-autorização-operacional);
+  - estudo fiscal/AGT autorizado, sem submissão de certificação.
+- **Continuam em NO-GO:** operações reais, migrações, E1.08, D3-A, D4 e documentos fiscais. As outras 28 DP-SM0 continuam por ratificar.
+- **Validação:** [SM-0-M-INT §4](tasks/SM-0-M-INT.md#4-validação).
+
+**SM-0-R1 — correcção dirigida da SM-0 após a revisão independente SM-0-M; D-285 (2026-12-11).** *Registo histórico: o PR #78 foi integrado (`c4b89f4`) e a divergência da CX-03 foi resolvida pela D-286 (parágrafo anterior).*
 - **Branches:** worktree isolada `C:/KIL-WT/sm-0-r1` (branch local `docs/sm-0-r1`), para publicar por *fast-forward* na branch da proposta `docs/sm-0-supermarket-requirements` (PR #78, em rascunho segundo a conferência independente, **sem merge**). A confirmação do *push* fica no relatório de entrega. A revisão SM-0-M está na branch `docs/sm-0-m-review` (`f12a3b7`), que não foi alterada.
 - **[D-285](decisions.md):** aprova só a DP-SM0-01 com alteração (três entregas: demonstração inicial, demonstração expandida e produto final) e a DP-SM0-29 (a) (piloto apenas demonstrativo). As outras 28 DP-SM0 continuam propostas.
 - **Correcções:** C-01 a C-10 aplicadas, só em documentação ([SM-0-R1](tasks/SM-0-R1.md) §2 a §4). Requisitos novos SM-RQ-PAG-09 (divisão por valores, produto final) e SM-RQ-STK-12 (saldo inicial). Fluxos novos F-17 (descontos) e F-18 (saldo inicial). Tela nova UI-STK-09. Política aritmética provisória `ARIT-DEMO-1` e vectores V-01 a V-19. Calendário fiscal revisto: obrigação dos regimes Geral e Simplificado a 1-1-2027, segundo comunicado da AGT reproduzido por terceiros e fontes secundárias. Pendências locais PI-11 e PI-12; a conversão em PD-xxx cabe ao responsável.
