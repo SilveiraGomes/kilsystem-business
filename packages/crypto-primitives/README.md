@@ -29,3 +29,16 @@ de ficheiros, relógio, ambiente, autenticação, autorização ou contexto empr
 Estado (D-280): sem consumidores; uso operacional e homologação criptográfica
 externa continuam bloqueados. Não há garantia de tempo constante. A política
 numérica do parser ainda não está ratificada.
+
+Política numérica (D-283, 2026-12-06, PD-109-I; substitui a frase anterior a
+partir do merge): `parseStrictJson` aceita um número só se o seu valor decimal
+exacto for o do texto que o JCS escreve para o binary64 resultante. Grafias do
+mesmo decimal (`1E21`, `1e+21`, `10e20`, `4.50`) dão os mesmos bytes JCS.
+Recusa com `JSON_NOT_IJSON` o *overflow*, o *underflow*, o zero negativo textual
+e qualquer arredondamento silencioso, incluindo grafias exactas de um binary64
+que o JCS reescreveria (`18446744073709551616`, a expansão exacta de `0.1`). O
+parser é **de perfil**, mais estrito que o I-JSON: os emissores devem usar a
+forma numérica mais curta (ECMAScript/JCS, Ryu, `repr`), e `%.17g` não serve.
+Contadores, identificadores e valores monetários são strings nos contratos
+(D-1 a D-3 da PD-109). O canonicalizador e `assertIJsonValue` não mudam: o
+`-0` em memória continua aceite e é serializado como `0`.

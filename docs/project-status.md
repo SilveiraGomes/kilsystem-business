@@ -1,5 +1,55 @@
 # Estado do projecto
 
+Verificação de 2026-12-06 na implementação **[E1.07-CRYPTO-PD109-I](tasks/E1.07-CRYPTO-PD109-I.md)** da política numérica JSON/JCS (PD-109), autorizada pelo mandato «E1.07-CRYPTO-PD109-I» e registada como **[D-283](decisions.md)**. Base: `origin/main` `7f3ba79` (PR #75). Branch técnica `fix/e107-crypto-pd109-numeric`, numa worktree isolada, **sem merge**.
+
+**Decisões (D-283):**
+- DP-N1: recusar o `-0` textual;
+- DP-N2: igualdade de valor decimal, confirmando a leitura da D-281 (3);
+- DP-N3: já decidida pela E1-R §6 (bytes canónicos);
+- DP-N4: manter os códigos;
+- D-2: `uint64` lido como correspondência integral.
+
+Antes desta tarefa o repositório não registava DP-N1 a DP-N4 como aprovadas. A D-283 usa o conteúdo do mandato como fonte (ver a tarefa, §1.1).
+
+**Actualização de 2026-12-11: fecho de RV-01 e RV-02 da revisão PD-109-I-M**, na mesma branch técnica, sem merge (tarefa, §15).
+- RV-01: `[PD109-J21]` cobre agora `1e400+` e `-0+`. A mutação A2 (retirar `+` de `NUMBER_CONTINUATION`) passa de 0 testes falhados para 1, que falha pelo resultado (`JSON_NOT_IJSON` em vez de `JSON_INVALID_SYNTAX`). `json.ts` não foi alterado.
+- RV-02: a afirmação sobre os códigos de erro foi corrigida aqui e na §3.2 da tarefa. Só documentação.
+- `pnpm.cmd check`: 2.177 + 2 falhas esperadas e 13 builds, os mesmos números de antes, porque os casos novos entram num teste já existente. `audit` e `audit --prod` limpos.
+- Não se cria PD-110: os dois achados ficam fechados antes do merge.
+- Pendente: validação incremental por um revisor diferente.
+
+**Implementação.** Só `packages/crypto-primitives/src/json.ts` (`8c635b7`). Um número é aceite se e só se:
+- `Number(t)` for finito;
+- não for zero negativo textual;
+- o seu decimal exacto for o que o JCS escreve para o binary64 resultante.
+
+A comparação é por algarismos e pelo texto do expoente, sem binary64 nem conversão de expoentes, com custo linear (RV-PD109M-02). O canonicalizador, `assertIJsonValue`, os digests, `verifyEd25519` e a API ficam inalterados.
+
+**Mudança a rever (R-1):** a gramática passa a ter precedência. Por exemplo, `1e400.5` passa de `JSON_NOT_IJSON` para `JSON_INVALID_SYNTAX`: 58.825 entradas malformadas do ensaio da tarefa mudam de código. Nenhum erro de gramática dentro de um número passa a outro código.
+
+*Correcção de 2026-12-11 (RV-02):* a versão anterior dizia «nenhum erro de sintaxe passa a outro código», o que é falso em geral. Entradas com um número agora recusado pela política seguido de texto inválido passam de `JSON_INVALID_SYNTAX` para `JSON_NOT_IJSON` (`-0 1`, `-0x`, `[-0 x]`). Todas as mudanças de código observadas ocorrem em entradas malformadas, que continuam rejeitadas. Não se afirma que todas as entradas antes classificadas como `JSON_INVALID_SYNTAX` mantêm esse código (tarefa, §3.2).
+
+**Resultados:**
+- testes (`634c79e`): `[CP-J07]`/`[CP-J08]` mudam exactamente nas 5 linhas previstas, e há 115 casos novos (P-1 a P-4 com semente `0x1092032`);
+- validação dirigida contra o oráculo independente da PD-109-M: 328.749 doubles (P-1/P-2) e 317.845 *tokens*, **0 divergências**, P-3 e P-4 sem violações;
+- 22 mutações: **17/17 detectadas pelo resultado**, 5 equivalentes demonstradas;
+- custo linear: o pior *token* de 4×10^6 caracteres levou 35 ms.
+
+**Validação.**
+- `pnpm.cmd check` saiu com 0 em 153 s: 2.177 aprovados + 2 falhas esperadas, 13 builds e zero *timeouts*.
+- PD-65: 39 avisos, 6 desistências, os 9 caminhos ausentes no fim.
+- `audit` e `audit --prod` limpos; `git diff --check` limpo.
+- V01/V02 inalterados.
+
+**Pendências:**
+- revisão independente **E1.07-CRYPTO-PD109-I-M** por agente diferente;
+- confirmação da D-283 e da ressalva R-1;
+- merge só depois do GO expresso do responsável; a PD-109 fecha com esse merge;
+- homologação externa;
+- PD-65.
+
+Consumidores e uso operacional da CRYPTO-P1 continuam em **NO-GO**. Plataforma Central, Migração 12, D4 e D3-A não foram iniciados.
+
 **Fecho CRYPTO-SEC-01 / PD-108 (2026-12-06).** A revisão independente [E1.07-CRYPTO-SEC-01-M](tasks/E1.07-CRYPTO-SEC-01-M.md) confirmou GO para integridade do lock, remediação de seis advisories, regressão e deriva transitiva; o achado RV-SEC01M-01 foi corrigido em `c78344e`. A implementação foi integrada no PR [#74](https://github.com/SilveiraGomes/kilsystem-business/pull/74), merge `367fcc143184051e478f515b0a2837353caf109e`, com `audit` e `audit --prod` a 0 advisories. PD-108 e PD-19 encerradas tecnicamente pela integração; PD-65, homologação externa e bloqueio de consumidores operacionais permanecem. A revisão documental foi integrada por registo preservado de `docs/e107-crypto-sec-01-m`, evitando conflito de `project-status.md`.
 
 Verificação de 2026-12-06 na implementação **[E1.07-CRYPTO-SEC-01](tasks/E1.07-CRYPTO-SEC-01.md#8-implementação-2026-12-06)** (PD-108), autorizada pelo mandato «Missão B» e registada como **[D-282](decisions.md)**. Base: `origin/main` `307d1d1` (PR #72). Branch técnica `chore/e107-crypto-sec-01`, sem merge.
@@ -1781,7 +1831,7 @@ Notas sobre o arranque do Electron:
 
 A política numérica (RV-09) **não foi ratificada**; a matriz está preparada. Histórico: **Aberta.** A revisão P1-M recomenda manter a integração (veredicto 9 retrospectivo GO). Fecha com ratificação expressa do responsável (nova entrada em `decisions.md`, se aprovada) e correcção documental de `CRYPTO-P1.md` e do `README`. |
 | PD-108 | [E1.07-CRYPTO-P1-M](tasks/E1.07-CRYPTO-P1-M.md) (RV-11, cadeia de fornecimento): a tarefa CRYPTO-SEC-01, referida para as seis advisories de desenvolvimento (cross-spawn: 1 crítica e 2 altas; minimatch: 2 moderadas e 1 baixa; todas via eslint, preexistentes), não tem ficheiro em `docs/tasks/`. | Advisories de desenvolvimento sem dono nem plano rastreável. `pnpm audit --prod` está limpo. | **Aberta; proposta registada** em [E1.07-CRYPTO-SEC-01](tasks/E1.07-CRYPTO-SEC-01.md) (2026-12-06, D-281 (4)). Inventário corrigido: `cross-spawn` chega também por `apps/desktop > cross-env@7.0.3`. Menor actualização segura, só do lock: `typescript-eslint` 8.73.0, `cross-spawn` 7.1.2, `minimatch` 11.0.10; simulada com 0 advisories, sem manifestos alterados nem licenças novas. Fecha depois de DP-SEC-01 a 03, da implementação, da revisão CRYPTO-SEC-01-M e do merge. Dependências inalteradas. **Actualização 2026-12-06, implementação ([CRYPTO-SEC-01 §8](tasks/E1.07-CRYPTO-SEC-01.md), D-282):** cenário D aplicado na branch `chore/e107-crypto-sec-01` (`34ee573`), só no `pnpm-lock.yaml`; lock igual ao inventário aprovado, deriva `@babel/*` aceite dentro dele; `audit` e `audit --prod` com 0 advisories; `check` aprovado no 2.º e no 3.º de três (o 1.º com 3 *timeouts* PD-65), `test:desktop` 6/6, *smoke*. **Continua aberta** até à CRYPTO-SEC-01-M e ao merge. Histórico: **Aberta.** Criar o ficheiro de tarefa CRYPTO-SEC-01 com inventário, impacto e plano de actualização. |
-| PD-109 | RV-09 da [E1.07-CRYPTO-P1-M](tasks/E1.07-CRYPTO-P1-M.md) e D-280 (7), política numérica: o parser recusa `1e20` e aceita `1e21`; o runtime e o JCS aceitam inteiros não seguros que o parser recusa ao reler; fracções com dígitos a mais são arredondadas em silêncio. | Um JCS produzido pela biblioteca pode ser recusado pelo próprio parser (1.741 de 204.814 doubles); contadores em número JSON não são interoperáveis. | **Aberta.** Direcção (c)+(d) aprovada como direcção pela [D-281](decisions.md) (3). Especificação [E1.07-CRYPTO-PD109](tasks/E1.07-CRYPTO-PD109.md) pronta para a revisão independente PD-109-M; decisões DP-N1 a DP-N4 pendentes. Parser e canonicalizador inalterados até ao GO dessa revisão, à aprovação e a uma tarefa de implementação revista. **Actualização 2026-12-06, [PD-109-M](tasks/E1.07-CRYPTO-PD109-M.md):** GO por regra, com ressalvas em N-5 e D-2; GO para propor a tarefa de implementação. DP-N1, DP-N2 e DP-N4 recomendadas e por decidir pelo responsável. A DP-N3 já está decidida pela E1-R §6 (D-278): RV-PD109M-01. A PD-109 continua aberta até à implementação revista. |
+| PD-109 | RV-09 da [E1.07-CRYPTO-P1-M](tasks/E1.07-CRYPTO-P1-M.md) e D-280 (7), política numérica: o parser recusa `1e20` e aceita `1e21`; o runtime e o JCS aceitam inteiros não seguros que o parser recusa ao reler; fracções com dígitos a mais são arredondadas em silêncio. | Um JCS produzido pela biblioteca pode ser recusado pelo próprio parser (1.741 de 204.814 doubles); contadores em número JSON não são interoperáveis. | **Aberta.** Direcção (c)+(d) aprovada como direcção pela [D-281](decisions.md) (3). Especificação [E1.07-CRYPTO-PD109](tasks/E1.07-CRYPTO-PD109.md) pronta para a revisão independente PD-109-M; decisões DP-N1 a DP-N4 pendentes. Parser e canonicalizador inalterados até ao GO dessa revisão, à aprovação e a uma tarefa de implementação revista. **Actualização 2026-12-06, [PD-109-M](tasks/E1.07-CRYPTO-PD109-M.md):** GO por regra, com ressalvas em N-5 e D-2; GO para propor a tarefa de implementação. DP-N1, DP-N2 e DP-N4 recomendadas e por decidir pelo responsável. A DP-N3 já está decidida pela E1-R §6 (D-278): RV-PD109M-01. A PD-109 continua aberta até à implementação revista. **Actualização 2026-12-06, [PD-109-I](tasks/E1.07-CRYPTO-PD109-I.md) (D-283):** DP-N1 a DP-N4 registadas; N-1 a N-8 implementadas na branch `fix/e107-crypto-pd109-numeric` (`8c635b7`, `634c79e` e o commit documental), sem merge. Pendente da revisão PD109-I-M e do GO do responsável. |
 | PD-83 | E1.07-D3-G0-R3: o PR #17 (`feat/e107-d3-g0-installation-authority`) foi integrado em `main` (`eb5350b`, 2026-11-22, árvore igual a `df416c1`) antes da correcção da PD-82, apesar do NO-GO de E1.07-D3-G0-R2. | A `main` contém a PD-82 (sem superfície externa; nenhuma autoridade concedida). Os documentos da `main` ainda dizem “sem merge”. | **Encerrada** (D-231): a `main` contém `7742950` desde o merge `49581ad` (PR #18, pais `eb5350b` e `9cf48a8`, árvore igual ao checkpoint aprovado `9cf48a8`). Ressalva de processo: o PR #18 foi integrado com o título predefinido e sem a descrição da R4 §13. Histórico: **Aberta; desvio confirmado em E1.07-D3-G0-R4** (D-230): árvore de `eb5350b` = árvore de `df416c1`; `origin/main...HEAD` contém só `7742950` (código e testes) e `c21aa1b` (documentação); `merge-tree` sem conflitos, exige commit de merge. Encerra quando a `main` contiver `7742950`. Histórico: **Aberta** (D-228). A correcção (R3) segue nesta branch para um PR novo depois de E1.07-D3-G0-R4; a forma de integração é do responsável. Nenhum agente reverte nem altera a `main`. Até lá, não activar autoridade da instalação nem iniciar a D3-A a partir da `main`. |
 
 As decisões arquitecturais ainda em aberto estão em [architecture.md](architecture.md#decisões-pendentes).

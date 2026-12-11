@@ -12,17 +12,54 @@ export interface JsonLimits {
 }
 
 const NUMBER_PATTERN = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/;
+const NUMBER_CONTINUATION = /^[0-9.eE+-]$/u;
 
-// Compare decimal spellings without re-rounding them through binary64.
-const normalizeDecimal = (token: string): string => {
-  const [mantissa = '', exponent = '0'] = token.toLowerCase().split('e');
-  const [integer = '', fraction = ''] = mantissa.split('.');
-  const digits = (integer.replace('-', '') + fraction).replace(/^0+/, '');
+// PD-109 (D-283): exact decimal value of a grammar-valid number text, never rounded
+// through binary64. The value is (-1)^negative * coefficient * 10^(exponent + shift).
+// `coefficient` has no leading or trailing zeros and is empty only for zero, which has a
+// single form whatever its decimals or exponent. `exponent` is the written exponent as
+// normalized text (no `+`, no leading zeros, `0` for zero) and is never converted, so an
+// exponent of any length costs one linear scan. `shift` is bounded by the text length.
+interface DecimalSpelling {
+  readonly negative: boolean;
+  readonly coefficient: string;
+  readonly exponent: string;
+  readonly shift: number;
+}
+
+const decomposeDecimal = (text: string): DecimalSpelling => {
+  const negative = text.startsWith('-');
+  const exponentMark = text.search(/[eE]/u);
+  const mantissa = exponentMark < 0 ? text : text.slice(0, exponentMark);
+  const point = mantissa.indexOf('.');
+  const integer = mantissa.slice(negative ? 1 : 0, point < 0 ? mantissa.length : point);
+  const fraction = point < 0 ? '' : mantissa.slice(point + 1);
+  const digits = integer + fraction;
+  const first = digits.search(/[1-9]/u);
+  // A zero mantissa is decided before the exponent is read.
+  if (first < 0) return { negative, coefficient: '', exponent: '0', shift: 0 };
+
   let end = digits.length;
-  while (end > 0 && digits[end - 1] === '0') end -= 1;
-  const scale = Number(exponent) - fraction.length + digits.length - end;
-  const sign = integer.startsWith('-') ? '-' : '';
-  return `${sign}${digits.slice(0, end)}e${scale}`;
+  while (digits.charCodeAt(end - 1) === 0x30) end -= 1;
+  const exponentText = exponentMark < 0 ? '' : text.slice(exponentMark + 1);
+  const magnitude = exponentText.replace(/^[+-]?0*/u, '');
+  return {
+    negative,
+    coefficient: digits.slice(first, end),
+    exponent: magnitude === '' ? '0' : `${exponentText.startsWith('-') ? '-' : ''}${magnitude}`,
+    shift: digits.length - end - fraction.length,
+  };
+};
+
+// N-3: equal decimal values, compared by sign, coefficient digits and exponent text.
+const isSameDecimal = (written: DecimalSpelling, canonical: DecimalSpelling): boolean => {
+  if (written.negative !== canonical.negative || written.coefficient !== canonical.coefficient) {
+    return false;
+  }
+  // The canonical exponent has at most three digits and both shifts are bounded by string
+  // lengths, so this integer sum is exact; the written exponent is only compared as text.
+  const requiredExponent = Number(canonical.exponent) + canonical.shift - written.shift;
+  return written.exponent === String(requiredExponent);
 };
 
 const throwJson = (
@@ -123,25 +160,24 @@ class StrictJsonParser {
     const token = match?.[0];
     if (token === undefined) return throwJson('JSON_INVALID_SYNTAX');
     this.#offset += token.length;
+    // N-1 first: a match followed by number characters (`-01`, `1e400.5`) is not a JSON number.
+    if (NUMBER_CONTINUATION.test(this.#source[this.#offset] ?? '')) throwJson('JSON_INVALID_SYNTAX');
 
+    // N-2: values that round to an infinity.
     const value = Number(token);
     if (!Number.isFinite(value)) throwJson('JSON_NOT_IJSON');
 
-    if (Number.isInteger(value) && !Number.isSafeInteger(value)) {
-      // Keep the interoperable integer range independent of the input spelling.
-      // Scientific binary64 values cannot silently change the supplied decimal digits.
-      const canonical = String(value);
-      if (
-        !/[.eE]/.test(token) ||
-        !canonical.includes('e') ||
-        normalizeDecimal(token) !== normalizeDecimal(canonical)
-      ) {
-        throwJson('JSON_NOT_IJSON');
-      }
-    }
+    // The JCS text itself satisfies N-3 by identity (`-0` never matches: JCS writes `0`).
+    const canonical = String(value);
+    if (token === canonical) return value;
 
-    const mantissa = token.split(/[eE]/u, 1)[0] ?? '';
-    if (value === 0 && /[1-9]/.test(mantissa)) throwJson('JSON_NOT_IJSON');
+    // N-4: JCS never writes a negative zero, so its text is refused in any spelling.
+    const written = decomposeDecimal(token);
+    if (written.coefficient === '') return written.negative ? throwJson('JSON_NOT_IJSON') : 0;
+
+    // N-3: accept only spellings of the exact decimal that JCS writes for this binary64
+    // value (Number::toString). Underflow, silent rounding and excess precision differ.
+    if (!isSameDecimal(written, decomposeDecimal(canonical))) throwJson('JSON_NOT_IJSON');
     return value;
   }
 
