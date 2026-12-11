@@ -935,7 +935,7 @@ describe('PD-109 numeric policy (E1.07-CRYPTO-PD109-I, D-283)', () => {
   });
 
   it('[PD109-J21] reports the number grammar (N-1) before the numeric policy', () => {
-    for (const source of ['-01', '-00', '-0.', '-0e', '-0.0e+', '1e400.5', '1e400-', '9007199254740993.', '0.10000000000000001e', '[-0.0E]']) {
+    for (const source of ['-01', '-00', '-0.', '-0e', '-0.0e+', '1e400.5', '1e400-', '9007199254740993.', '0.10000000000000001e', '[-0.0E]', '1e400+', '-0+']) {
       expectPrimitiveError(() => parseNumber(source), 'JSON_INVALID_SYNTAX');
     }
     // A complete number is still decided before the text that follows it.
