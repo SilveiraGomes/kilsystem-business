@@ -71,14 +71,14 @@ Adiadas sem bloquear D1 nem D2: DP-SM0-22 (crédito) e DP-SM0-30 (só SM-7). DP-
 
 ### DP-SM0-06 — Regras de arredondamento
 
-- **Contexto:** só uma regra oficial encontrada: imposto por linha (`taxContribution`) arredondado **por excesso** ao cêntimo (DE 683/25). PI-07 aberta para as restantes. A SM-0-M (RV-SM0M-01 e 02) mostrou que, sem ordem das operações e sem regra de repartição do resto, os totais perdem ou ganham cêntimos (vectores V-01 a V-17, [SM-0 §11.3](SM-0.md#113-vectores-de-teste-casos-da-sm-0-m-anexo-a-recalculados)).
+- **Contexto:** só uma regra oficial encontrada: imposto por linha (`taxContribution`) arredondado **por excesso** ao cêntimo (DE 683/25). PI-07 aberta para as restantes. A SM-0-M (RV-SM0M-01 e 02) mostrou que, sem ordem das operações e sem regra de repartição do resto, os totais perdem ou ganham cêntimos (vectores V-01 a V-19, [SM-0 §11.3](SM-0.md#113-vectores-de-teste-casos-da-sm-0-m-anexo-a-recalculados)).
 - **A decidir, em duas partes separadas (revisto na SM-0-R1, C-04):**
   - **Parte provisória de demonstração:** a política `ARIT-DEMO-1` de [SM-0 §11.1](SM-0.md#111-política-aritmética-provisória-de-demonstração-proposta-arit-demo-1-c-04). Define:
     - a ordem das operações: promoção → desconto de linha → desconto de documento → base e imposto por linha → totais por soma → repartição → troco;
     - *half-up* nos passos sem fonte;
     - o maior resto com desempate por posição;
     - a fusão de linhas `UN` iguais;
-    - o resíduo na última unidade devolvida;
+    - a devolução parcial por arredondamento do acumulado;
     - a variante A de extracção do imposto.
 
     É injectada, versionada e registada nos documentos de demonstração.
@@ -157,7 +157,7 @@ Adiadas sem bloquear D1 nem D2: DP-SM0-22 (crédito) e DP-SM0-30 (só SM-7). DP-
 
 - **A decidir:** prazo máximo; devolução sem documento (proposta: proibida); segregação entre quem pede e quem autoriza; reembolso (modalidade original vs. numerário); produtos de peso variável e perecíveis.
 - **Recomendação:** sempre com documento; supervisor autoriza; reembolso em numerário até um limite e acima pela modalidade original.
-- **Devolução parcial (acrescentado na SM-0-R1, C-04), proposta:** `k` de `n` unidades de uma linha com montante final `L` valem `L × k / n` *half-up* (o mesmo para base e imposto). A devolução que esgota a linha leva o **resíduo** `L − Σ já devolvido`, para que a soma das devoluções seja exactamente `L` (V-12). Nos documentos de divisão por valores (SM-RQ-PAG-09), o INV-12 aplica-se a valores e não a quantidades.
+- **Devolução parcial (acrescentado na SM-0-R1, C-04; corrigido depois da conferência independente, RV-R1-02), proposta:** arredondamento do acumulado. Com `K` unidades já devolvidas no valor `R`, uma devolução de `k` unidades de uma linha de `n` unidades com montante final `L` vale `arred(L × (K + k) / n) − R`, *half-up*; o mesmo para base e imposto. A soma nunca excede `L` e, quando a linha se esgota, é exactamente `L` (V-12). Nos documentos de divisão por valores (SM-RQ-PAG-09), o INV-12 aplica-se a valores e não a quantidades.
 
 ### DP-SM0-19 — Vários pagadores e divisão de contas
 
@@ -257,7 +257,7 @@ Adiadas sem bloquear D1 nem D2: DP-SM0-22 (crédito) e DP-SM0-30 (só SM-7). DP-
 
   O limiar de 25 milhões Kz e o enquadramento de cada cliente ficam em PI-01. O KIL não está validado pela AGT e não declara conformidade.
 - **Alternativas:** (a) piloto só demonstrativo (dados fictícios); (b) piloto «sombra» numa loja real, com o software certificado do cliente a emitir os documentos e o KIL a registar só para comparação (dados reais — exige protecção de dados e as decisões de segurança); (c) iniciar já o processo de validação AGT (decisão comercial e jurídica).
-- **Recomendação para o que continua por decidir (proposta):** a (c) é decisão de negócio **urgente** e paralela: a obrigação dos regimes Geral e Simplificado começa daqui a cerca de três semanas, segundo fontes secundárias. A (b) só depois dos gates de segurança. Nenhuma das duas é inferida da D-285.
+- **Recomendação para o que continua por decidir (proposta):** a (c) é decisão de negócio **urgente** e paralela: a obrigação dos regimes Geral e Simplificado começa a 1-1-2027, segundo fontes secundárias (data do registo: 2026-12-11). A (b) só depois dos gates de segurança. Nenhuma das duas é inferida da D-285.
 
 ### DP-SM0-30 — Contrato comercial separado (continuidade e *offline*)
 

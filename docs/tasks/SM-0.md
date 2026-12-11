@@ -220,7 +220,7 @@ Estados da AGT: `A` aberta, `U` em utilização, `F` fechada (após expirar o an
 | INV-14 | Qualquer documento de demonstração tem «SEM VALOR FISCAL» e uma série própria de demonstração, nunca uma série AGT (missão §3; DP-SM0-04). |
 | INV-15 | Operações `OPERATION` só com empresa `ACTIVE`, estabelecimento `ACTIVE` e permissão concedida no estabelecimento (D-154, D-159). |
 | INV-16 | Uma mesma intenção de venda, pagamento ou movimento aplicada duas vezes produz um só efeito. A chave de idempotência tem escopo (tenant, estabelecimento, posto, operação) e fica ligada ao *digest* do conteúdo do pedido; a mesma chave com outro conteúdo é um **conflito** e nunca devolve o resultado anterior (§16). |
-| INV-17 | Toda a repartição de um montante (desconto de documento, vários pagadores, divisão por valores, devolução parcial) soma **exactamente** o montante repartido; o resto em cêntimos é atribuído pelo método do maior resto, com desempate determinístico (§11.1). |
+| INV-17 | Toda a repartição de um montante (desconto de documento, vários pagadores, divisão por valores) soma **exactamente** o montante repartido; o resto em cêntimos é atribuído pelo método do maior resto, com desempate determinístico. As devoluções parciais de uma linha nunca excedem a linha e, quando a esgotam, somam exactamente o seu valor (arredondamento do acumulado). Ver §11.1. |
 
 ## 9. Operações e permissões (proposta)
 
@@ -242,7 +242,7 @@ O catálogo actual só tem permissões `ADMINISTRATION` (24). As operações POS
 | `pos.sales.suspend` | BRANCH | Suspender/retomar | retomar venda de outro operador → supervisor (DP-SM0-17) |
 | `pos.sales.void` | BRANCH | Anular venda em curso ou linha já registada | supervisor |
 | `pos.returns.create` / `pos.returns.authorize` | BRANCH | Pedir / autorizar devolução | segregação: quem pede não autoriza (DP-SM0-18) |
-| `pos.drawer.open` | BRANCH | Abrir gaveta sem venda | motivo obrigatório |
+| `pos.drawer.open` | BRANCH | Abrir gaveta sem venda | motivo obrigatório e autorização de segundo actor (proposta; ver abaixo) |
 | `pos.cash.movements` | BRANCH | Sangria e reforço | motivo; contagem |
 | `pos.payments.credit` | BRANCH | Finalizar com saldo pendente | fase seguinte |
 | `pos.reports.read` | BRANCH | Leituras e relatórios | — |
@@ -319,7 +319,7 @@ Movimento de stock: `{id, tenantId, branchId, locationId, productId, variantId?,
 | Passo | Operação | Regra proposta |
 | --- | --- | --- |
 | 1 | Montante bruto da linha (preço com IVA incluído, DP-SM0-08 (a)) | `quantidade × preço unitário`, exacto; arredondado ao cêntimo **metade para cima** (*half-up*) |
-| 2 | Promoção (DP-SM0-11) | aplicada à linha antes de qualquer desconto; preço promocional substitui o preço; promoção percentual calculada sobre o passo 1 e arredondada *half-up* |
+| 2 | Promoção (DP-SM0-11) | aplicada à linha antes de qualquer desconto. Um **preço promocional** substitui o preço unitário **no passo 1**, que se calcula já com esse preço. Uma **promoção percentual** calcula-se sobre o montante do passo 1 e arredonda-se *half-up* |
 | 3 | Desconto de linha (0 % a 100 %, ou valor) | sobre o resultado do passo 2; o valor do desconto é arredondado *half-up*; nunca excede o montante da linha |
 | 4 | Desconto de documento | repartido pelas linhas proporcionalmente ao seu montante depois do passo 3, pelo **método do maior resto** (abaixo); a soma das parcelas é exactamente o desconto |
 | 5 | Base tributável e imposto por linha | extraídos do montante final da linha (com IVA incluído) por uma das variantes da §11.2; a demonstração usa a variante **A** marcada como provisória |
@@ -331,7 +331,11 @@ Movimento de stock: `{id, tenantId, branchId, locationId, productId, variantId?,
 
 **Fusão de linhas.** Ler de novo um artigo `UN` com o mesmo produto, preço, promoção e desconto **incrementa a quantidade da linha existente** (uma linha por combinação). Artigos de peso variável **nunca** se fundem: cada leitura ou etiqueta é uma linha (CA-04.4). A fusão muda o imposto em cêntimos (vector V-08), por isso a regra é fixa e declarada na política.
 
-**Devolução parcial.** O valor devolvido de `k` unidades de uma linha de `n` unidades com montante final `L` é `L × k / n` arredondado *half-up*; o mesmo para a base e para o imposto. **Quando a devolução esgota a linha**, o valor da última devolução é o **resíduo** `L − Σ valores já devolvidos` (o mesmo para base e imposto), para que a soma das devoluções seja exactamente `L` (vector V-12).
+**Devolução parcial (arredondamento do acumulado).** Seja uma linha de `n` unidades com montante final `L`, da qual já se devolveram `K` unidades no valor `R`. Uma devolução de `k` unidades vale `arred(L × (K + k) / n) − R`, com *half-up*. Aplica-se o mesmo à base e ao imposto. Consequências:
+- a soma das devoluções nunca excede `L` e nenhuma devolução é negativa, porque o acumulado arredondado nunca diminui;
+- quando a linha se esgota (`K + k = n`), a soma é exactamente `L`.
+
+Vectores: V-12; e, para uma linha muito descontada, 0,03 em 5 unidades devolvidas uma a uma dá 0,01 + 0,00 + 0,01 + 0,00 + 0,01. Corrigido depois da conferência independente (RV-R1-02). A regra anterior, `L × k / n` por devolução com resíduo só na última, podia exceder `L`: 4 × 0,01 > 0,03.
 
 ### 11.2 Base tributável, imposto e o que depende de regra fiscal (C-04)
 
@@ -364,12 +368,14 @@ Recalculados na SM-0-R1 com `decimal` do Python (precisão 60), fora do reposit�
 | V-09 | Água 350,00 com IVA incluído | A: base **307,01**, imposto **42,99**; B: base 307,02, imposto 42,98; ME + PE sem fecho: 350,01 (proibido) | RV-SM0M-01 |
 | V-10 | 3 linhas de 0,99 | imposto PE por linha × 3 = **0,39**; PE sobre o total = 0,37 | imposto por linha vs por documento |
 | V-11 | 1 590,40 por 3 pagadores | MR: **530,14 + 530,13 + 530,13** | soma exacta |
-| V-12 | Linha de 3 un. que vale 1,00, devolvida unidade a unidade | **0,33 + 0,33 + 0,34 = 1,00** (resíduo na última); 2 + 1: 0,67 + 0,33 | devolução parcial |
+| V-12 | Linha de 3 un. que vale 1,00, devolvida unidade a unidade | acumulado arredondado 0,33 / 0,67 / 1,00 → **0,33 + 0,34 + 0,33 = 1,00**; 2 + 1: 0,67 + 0,33; linha de 5 un. que vale 0,03, uma a uma: 0,01 + 0,00 + 0,01 + 0,00 + 0,01 = 0,03 (nunca excede a linha) | devolução parcial |
 | V-13 | Total 1 590,40; cartão 1 000,00 e depois numerário 700,00 | em falta para o numerário 590,40; troco **109,60** | INV-07 |
 | V-14 | Total 1 590,40; numerário 600,00 e depois cartão 1 000,00 | cartão **recusado** (em falta 990,40); cartão 990,40 aceite, troco 0 | cartão ≤ valor em falta |
 | V-15 | Varrimento de 0,01 a 1 000,00 | ME + PE sem fecho falha em **49 124**; variante A: ⌈base × t⌉ ≠ imposto em **12 281** | escolha obrigatória da variante |
 | V-16 | Fluxo F-17 (desconto) | ver [SM-0-flows F-17](SM-0-flows.md#f-17--descontos-de-linha-e-de-documento) | ordem das operações |
 | V-17 | 1 000 parcelas de 0,10 em `binary64` | 99,9999999999986 (decimal: 100,00) | proibição de binary64 (D-010) |
+| V-18 | 10 linhas de 1,99 | imposto PE por linha × 10 = **2,50**; PE sobre o total = **2,45** | imposto por linha vs por documento (5 cêntimos) |
+| V-19 | Empate exacto: 0,125 × 1,0000 | ME **0,13**; metade para par 0,12; `round` em `binary64` 0,12 | distingue *half-up* de *half-even* (alternativas da DP-SM0-06) |
 
 ## 12. Fiscalidade — Angola (investigação; nada implementado)
 
@@ -383,12 +389,12 @@ Recalculados na SM-0-R1 com `decimal` do Python (precisão 60), fora do reposit�
 | F4 | Portal do Contribuinte — «Facturação Electrónica — Guia rápido do utilizador». | Sem data. | PDF oficial, extraído nesta sessão. | verificado |
 | F5 | Documentação técnica em linha da AGT (quiosqueagt.minfin.gov.ao: séries, registo, QR). | — | Páginas dinâmicas: a leitura automática devolveu só o título. Conteúdo conhecido apenas por resumo do motor de pesquisa (séries de contingência com sufixo `C`). | **não verificado** |
 | F6 | Código do IVA (Lei n.º 7/19, republicado pela Lei n.º 14/23) — taxas de 14 %, 7 %, 5 % e 1 % (Cabinda); regime simplificado. | Alterações de 2026 reportadas. | Só fontes secundárias (CMS, LookupTax, Expansão). | **fonte secundária** |
-| F7 | Comunicado da AGT de **26-02-2026** sobre a facturação electrónica (adesões, tolerância sem penalização até 15 de Março, SAF-T de inventário). | 2026-02-26 | Cópia no sítio da KPMG Angola, lida pela SM-0-M por extracção própria do PDF (consulta de 2026-12-11). | **documento da AGT reproduzido por terceiro**; não fixa a data de 2027 |
-| F8 | Comunicado da AGT «Sobre a preparação para a adesão à facturação electrónica», notícia n.º 15373 do Portal da AGT (agt.minfin.gov.ao). Datado de **01-10-2026** pela maior parte das fontes e de **02-10-2026** pela nota da RVA/PLMJ (F9). | Outubro de 2026 | O portal devolveu uma página vazia à leitura automática (2026-12-11). O conteúdo conhecido vem de F9 e de resumos de pesquisa. | **comunicado oficial reproduzido por terceiros; texto oficial não lido** (não verificado). Data exacta por confirmar |
-| F9 | PLMJ Colab Angola – RVA Advogados, nota informativa «Facturação Electrónica: AGT recomenda preparação antecipada para a adesão obrigatória», 13-10-2026 (rvaangola.com). | 2026-10-13 | Lida na SM-0-R1 (2026-12-11). Resume o comunicado F8. | **fonte secundária** (escritório de advogados) |
-| F10 | Rádio Nacional de Angola, «Facturação electrónica passa a ser obrigatória em Angola a partir de Janeiro de 2027», 24-11-2026 (rna.ao), com declarações do porta-voz da AGT. | 2026-11-24 | Lida na SM-0-R1 (2026-12-11); o áudio não foi ouvido. | **fonte secundária** (comunicação social pública, declaração atribuída à AGT) |
-| F11 | Valor Económico, reproduzido por Angonotícias, «Facturação electrónica chega a mais empresas em 2027, mas isenta negócios até 25 milhões de kwanzas», 24-11-2026. | 2026-11-24 | Lida na SM-0-R1 (2026-12-11). | **fonte secundária** (imprensa) |
-| F12 | Jornal Mercado, 07-12-2026; Expansão, 05-01-2026; allAfrica, 04-12-2026 (citados na SM-0-M, Anexo B). | 2026 | Mercado lido na SM-0-R1; os outros, pela SM-0-M. | **fontes secundárias** |
+| F7 | Comunicado da AGT de **26-02-2026** sobre a facturação electrónica (adesões, tolerância sem penalização até 15 de Março, SAF-T de inventário). | 2026-02-26 | Cópia no sítio da KPMG Angola (<https://assets.kpmg.com/content/dam/kpmgsites/ao/pdf/AGT-ComunicadoFE26.02.pdf.coredownload.inline.pdf>), lida pela SM-0-M por extracção própria do PDF (consulta de 2026-12-11). | **documento da AGT reproduzido por terceiro**; não fixa a data de 2027 |
+| F8 | Comunicado da AGT «Sobre a preparação para a adesão à facturação electrónica», notícia n.º 15373 do Portal da AGT (agt.minfin.gov.ao). Datado de **01-10-2026** pela maior parte das fontes e de **02-10-2026** pela nota da RVA/PLMJ (F9). | Outubro de 2026 | <https://agt.minfin.gov.ao/PortalAGT/?index=1#!/sala-de-imprensa/noticias/15373/sobre-a-preparacao-para-a-adesao-a-facturacao-electronica>. O portal devolveu uma página vazia à leitura automática (2026-12-11). O conteúdo conhecido vem de F9 e de resumos de pesquisa. | **comunicado oficial reproduzido por terceiros; texto oficial não lido** (não verificado). Data exacta por confirmar |
+| F9 | PLMJ Colab Angola – RVA Advogados, nota informativa «Facturação Electrónica: AGT recomenda preparação antecipada para a adesão obrigatória», 13-10-2026 (rvaangola.com). | 2026-10-13 | <https://www.rvaangola.com/pt/conhecimento/notas-informativas/Facturacao-Electronica-AGT-recomenda-preparacao-antecipada-para-a-adesao-obrigatoria/40471/>, lida na SM-0-R1 (2026-12-11). Resume o comunicado F8. | **fonte secundária** (escritório de advogados) |
+| F10 | Rádio Nacional de Angola, «Facturação electrónica passa a ser obrigatória em Angola a partir de Janeiro de 2027», 24-11-2026 (rna.ao), com declarações do porta-voz da AGT. | 2026-11-24 | <https://rna.ao/rna.ao/2026/11/24/facturacao-electronica-passa-a-ser-obrigatoria-em-angola-a-partir-de-janeiro-de-2027/>, lida na SM-0-R1 (2026-12-11); o áudio não foi ouvido. | **fonte secundária** (comunicação social pública, declaração atribuída à AGT) |
+| F11 | Valor Económico, reproduzido por Angonotícias, «Facturação electrónica chega a mais empresas em 2027, mas isenta negócios até 25 milhões de kwanzas», 24-11-2026. | 2026-11-24 | <https://www.angonoticias.com/Artigos/item/82903/facturacao-electronica-chega-a-mais-empresas-em-2027-mas-isenta-negocios-ate-25-milhoes-de-kwanzas>, lida na SM-0-R1 (2026-12-11). | **fonte secundária** (imprensa) |
+| F12 | Jornal Mercado, 07-12-2026; Expansão, 05-01-2026; allAfrica, 04-12-2026 (citados na SM-0-M, Anexo B). | 2026 | <https://mercado.co.ao/facturacao-electronica-obrigatoria-para-todas-as-empresas-a-partir-de-1-de-janeiro/> (lido na SM-0-R1); <https://expansao.co.ao/empresas/detalhe/facturacao-electronica-ja-em-vigor-e-agt-alerta-contribuintes-para-regularizacao-fiscal-68974.html> e <https://fr.allafrica.com/stories/202612040374.html> (lidos pela SM-0-M). Consultas de 2026-12-11. | **fontes secundárias** |
 
 Nenhum número de certificação/validação AGT, chave, assinatura ou integração foi criado ou presumido. As páginas e PDFs foram tratados como dados.
 
@@ -419,6 +425,7 @@ Revisto na SM-0-R1 (C-03). A versão anterior desta secção, baseada no alerta 
   - F9 e o Jornal Mercado descrevem uma regra **por operação**: vendas de valor igual ou superior a 25 milhões Kz são documentadas por factura electrónica ou pelo Portal, qualquer que seja a fase.
   - F11 descreve uma **exclusão por contribuinte**: ficariam de fora os contribuintes com volume de negócios ou importações do ano anterior igual ou inferior a 25 milhões Kz, e a medida aplicar-se-ia só a quem já comunica por SAF-T.
   - A Expansão (SM-0-M) refere o regime simplificado acima de 25 milhões Kz a partir de 2027.
+  - A conferência independente da SM-0-R1 ([SM-0-R1 §6](SM-0-R1.md#6-revisão-incremental-independente)) encontrou ainda uma leitura da Edicom: o regime simplificado iria de 25 a 350 milhões Kz. A SM-0-R1 não a leu.
   - Não se escolhe nenhuma leitura: PI-01.
 - A inscrição automática e os seus efeitos.
 - O regime de contingência em vigor (PI-03).
@@ -431,7 +438,7 @@ Revisto na SM-0-R1 (C-03). A versão anterior desta secção, baseada no alerta 
 
 O enquadramento do supermercado cliente tem de ser confirmado caso a caso (PI-01). Este caderno não declara que nenhum cliente esteja ou não esteja obrigado.
 
-**Consequência (proposta, mantida e agravada).** O KIL Business **não emite documentos com valor fiscal** e **não declara conformidade AGT**: não está validado e não existe interface com a AGT. A obrigação para os regimes Geral e Simplificado começa daqui a cerca de três semanas, segundo as fontes secundárias. Por isso um cliente obrigado precisa, entretanto, de outro software validado, e a validação do KIL (DP-SM0-29 (c)) é uma decisão comercial e jurídica **urgente**, fora deste caderno. O piloto aprovado (D-285, DP-SM0-29 (a)) só produz documentos «SEM VALOR FISCAL» (DP-SM0-04).
+**Consequência (proposta, mantida e agravada).** O KIL Business **não emite documentos com valor fiscal** e **não declara conformidade AGT**: não está validado e não existe interface com a AGT. A obrigação para os regimes Geral e Simplificado começa a 1-1-2027, segundo as fontes secundárias (data desta revisão: 2026-12-11). Por isso um cliente obrigado precisa, entretanto, de outro software validado, e a validação do KIL (DP-SM0-29 (c)) é uma decisão comercial e jurídica **urgente**, fora deste caderno. O piloto aprovado (D-285, DP-SM0-29 (a)) só produz documentos «SEM VALOR FISCAL» (DP-SM0-04).
 
 ### 12.3 Modelo de facturação electrónica (F1, verificado)
 
@@ -532,19 +539,19 @@ Regras: o domínio nunca depende de bibliotecas de dispositivos; o serviço loca
 
 ## 14. Matriz de integrações
 
-| Integração | Direcção | Mecanismo | MVP | Dependência |
+| Integração | Direcção | Mecanismo | Nas demonstrações (D1/D2) | Dependência |
 | --- | --- | --- | --- | --- |
-| Interface desktop ↔ serviço local | bidireccional | loopback autenticado (D-062) | sim (após E1.08) | E1.08, D4 |
-| Leitor de código de barras | entrada | porta `BarcodeInput` | sim | DP-SM0-13 |
-| Balança (leitura directa) | entrada | porta `ScaleReader` | demonstrativo (simulador) | DP-SM0-12/13, PI-08 |
-| Balança de etiquetagem | indirecta (etiqueta) | `LabelDecoder` | sim (regra aprovada) | DP-SM0-12 |
-| Impressora térmica/convencional | saída | `ReceiptPrinter`/`DocumentPrinter` | sim | DP-SM0-13 |
-| Gaveta | saída | `CashDrawer` | sim | DP-SM0-13 |
+| Interface desktop ↔ serviço local | bidireccional | loopback autenticado (D-062) | não: protótipo isolado e testes (SM-0-dependencies §3.5); só no produto final, depois da E1.08 e da D4 | E1.08, D4 |
+| Leitor de código de barras | entrada | porta `BarcodeInput` | D1 (simulador) | DP-SM0-13 |
+| Balança (leitura directa) | entrada | porta `ScaleReader` | D1 (simulador) | DP-SM0-12/13, PI-08 |
+| Balança de etiquetagem | indirecta (etiqueta) | `LabelDecoder` | D1 (regra fictícia `R-DEMO-01`) | DP-SM0-12 |
+| Impressora térmica/convencional | saída | `ReceiptPrinter`/`DocumentPrinter` | D1 (térmica, simulador); convencional no produto final | DP-SM0-13 |
+| Gaveta | saída | `CashDrawer` | D1 (simulador) | DP-SM0-13 |
 | TPA | bidireccional | `PaymentTerminal` | manual | DP-SM0-15 |
 | AGT (facturação electrónica) | bidireccional | adaptador REST conforme F1 | **não** | certificação, PI-01 a PI-06 |
 | SAF-T (AO) | saída (ficheiro) | exportador XML | não | PI-05 |
-| Importação de catálogo | entrada | XLSX/CSV | sim | DP-SM0-24 |
-| Exportações | saída | Excel/CSV/PDF | sim | DP-SM0-24 |
+| Importação de catálogo | entrada | XLSX/CSV | D2 | DP-SM0-24 |
+| Exportações | saída | Excel/CSV/PDF | D2 | DP-SM0-24 |
 | Licenciamento KIL | entrada | adaptador `LicenseProvider` (D-009) | não (sem contrato) | DP-SM0-28 |
 | Serviços centrais / sincronização | bidireccional | E1.09 | não (modo A) | E1.09 |
 | Plataforma Central KIL (CE) | — | PD-88/C3 | não | [SM-0-dependencies.md](SM-0-dependencies.md) |
@@ -559,7 +566,7 @@ Regras: o domínio nunca depende de bibliotecas de dispositivos; o serviço loca
 | Falha entre pagamento e emissão | A finalização é uma transacção `IMMEDIATE` única (pagamentos, número, documento, movimentos de stock, eventos). Ou tudo ou nada. Repetir com a mesma chave **e o mesmo *digest* do pedido** devolve o mesmo documento; a mesma chave com outro conteúdo é recusada como conflito (INV-16). |
 | TPA com resultado incerto | A linha de pagamento fica `INCERTA`; a venda não finaliza até confirmação manual com referência ou cancelamento; nunca se cobra duas vezes por repetição automática. |
 | Impressora sem papel depois da emissão | Documento já emitido; reimpressão marcada «2.ª via»; nunca reemitir. |
-| Balança instável ou sem resposta | Não aceita peso; entrada manual só se a política o permitir e com supervisor (DP-SM0-12). |
+| Balança instável ou sem resposta | Não aceita peso. A entrada manual de peso está **proibida por omissão** enquanto a PI-08 estiver aberta; «permitida com supervisor» continua alternativa pendente (DP-SM0-12). |
 | Código desconhecido | Mensagem sem dados de outros tenants; pesquisa manual; nunca criar produto no POS. |
 | Relógio do sistema anterior ao último documento | Bloqueia a emissão e pede confirmação de supervisor (F3 n.º 33 c); integra com o relógio efectivo do serviço (D-112/D-124). |
 | Base restaurada a partir de cópia | Política da D-278 (1): escritas comerciais bloqueadas no escopo até reconciliação; séries em uso encerradas e novas séries (F3 n.º 9 a). |
@@ -604,7 +611,7 @@ Colunas (revistas na SM-0-R1, C-01):
   - **D2**: demonstração expandida;
   - **PF**: produto final.
 
-  A atribuição de cada requisito a uma entrega é uma **proposta** dentro desse enquadramento, revisível pelo responsável sem nova DP. A classificação anterior (OBR, DEM, SEG, FORA, PEN) foi substituída. A correspondência está em [SM-0-R1 §3](SM-0-R1.md#3-c-01--estatuto-e-prioridade). Um requisito ainda dependente de decisão continua a indicar a DP na coluna de dependências.
+  A atribuição de cada requisito a uma entrega é uma **proposta** da SM-0-R1 dentro desse enquadramento, sujeita a confirmação do responsável (a D-285 aprova as três entregas conforme a SM-0-M §5, não a distribuição linha a linha). A classificação anterior (OBR, DEM, SEG, FORA, PEN) foi substituída. A correspondência está em [SM-0-R1 §3](SM-0-R1.md#3-c-01--estatuto-e-prioridade). Um requisito ainda dependente de decisão continua a indicar a DP na coluna de dependências.
 - **Dependências:** gates e DP ([SM-0-dependencies.md](SM-0-dependencies.md) e [SM-0-decisions.md](SM-0-decisions.md)).
 
 Os critérios de aceitação completos dos fluxos estão em [SM-0-flows.md](SM-0-flows.md).
@@ -620,7 +627,7 @@ Os critérios de aceitação completos dos fluxos estão em [SM-0-flows.md](SM-0
 | SM-RQ-ARQ-05 | Operação local/offline no modo A, sem dependência de rede para vender | RESP; D-062 | Aprovado | PF | contrato comercial separado (D-278 (3)), DP-SM0-30 | Venda completa com a rede desligada |
 | SM-RQ-ARQ-06 | Modos B e C previstos: nenhuma decisão do MVP impede vários postos ligados ao serviço nem sincronização futura | RESP; D-063, D-064 | Aprovado | D1 (restrição estrutural) / PF (operação) | E1.08 (HTTPS no modo B), E1.09 | Revisão de desenho: identificadores globais (UUID), eventos ordenáveis por estabelecimento, sem estado partilhado fora do serviço |
 | SM-RQ-ARQ-07 | Domínio separado da infraestrutura (equipamentos, AGT, ficheiros) por portas injectadas | RESP; AGENTS.md | Aprovado | D1 | — | Testes de domínio sem infraestrutura; simuladores substituem dispositivos |
-| SM-RQ-ARQ-08 | Valores monetários e quantidades em decimal exacto, sem binary64 | RESP; D-010 | Aprovado | D1 | DP-SM0-05 a 07 | Vectores V-01 a V-17 (§11.3) aprovados com a política injectada; testes de propriedade (Σ repartições = montante, INV-17); teste com montante > 2^53 lido sem perda (§11 ponto 9); os tipos de montante e quantidade não aceitam `number` (verificação pelo compilador, não só por revisão) |
+| SM-RQ-ARQ-08 | Valores monetários e quantidades em decimal exacto, sem binary64 | RESP; D-010 | Aprovado | D1 | DP-SM0-05 a 07 | Vectores V-01 a V-19 (§11.3) aprovados com a política injectada; testes de propriedade (Σ repartições = montante, INV-17); teste com montante > 2^53 lido sem perda (§11 ponto 9); os tipos de montante e quantidade não aceitam `number` (verificação pelo compilador, não só por revisão) |
 | SM-RQ-ARQ-09 | Cada operação protegida corresponde a uma permissão `OPERATION` do catálogo oficial | DEC D-161 | Aprovado | D1 (catálogo de teste) / PF (catálogo oficial) | catálogo v2, D4, DP-SM0-26 | Matriz operação ↔ permissão completa; teste por operação sem permissão → recusa genérica |
 | SM-RQ-ARQ-10 | Operações comerciais só com empresa e estabelecimento `ACTIVE` | DEC D-159 | Aprovado | D1 | PD-09 (NIF AO) | Empresa `SUSPENDED`/`INACTIVE`/`DRAFT` recusa venda; consultas históricas preservadas |
 | SM-RQ-ARQ-11 | Auditoria com actor, sessão, posto e correlação de todas as operações sensíveis (anulações, descontos acima do limite, devoluções, gaveta, fecho com divergência, preços) | PROP; D-010 | Proposto | D1 (eventos de domínio) / PF (auditoria E1.07-E) | E1.07-E | Cada operação sensível gera um evento imutável com actor; sem dados pessoais sensíveis |
@@ -670,7 +677,7 @@ Os critérios de aceitação completos dos fluxos estão em [SM-0-flows.md](SM-0
 | SM-RQ-BAL-04 | Configuração de modelos e protocolos sem presumir fabricante | RESP | Aprovado | PF | DP-SM0-13 | Só perfis aprovados aparecem na configuração |
 | SM-RQ-BAL-05 | Peso bruto, tara e líquido quando aplicável | RESP | Aprovado | D1 | DP-SM0-12 | Linha mostra líquido; bruto e tara registados |
 | SM-RQ-BAL-06 | Regras de arredondamento de quantidade e de montante | RESP | Pendente | D1 (política provisória) / PF (regra fiscal) | DP-SM0-06, PI-07 | Demonstração: política `ARIT-DEMO-1` (§11.1), vector V-02. Regra fiscal: definida só com fonte (PI-07) |
-| SM-RQ-BAL-07 | Peso instável, negativo ou fora de escala nunca aceite; entrada manual só com política e supervisor | PROP | Proposto | D1 | DP-SM0-12 | Simulador instável → recusa |
+| SM-RQ-BAL-07 | Peso instável, negativo ou fora de escala nunca aceite; entrada manual proibida por omissão (PI-08), salvo decisão que a admita com supervisor (DP-SM0-12) | PROP | Proposto | D1 | DP-SM0-12 | Simulador instável → recusa |
 | SM-RQ-BAL-08 | Divergência entre o preço codificado na etiqueta e o preço vigente segue regra aprovada | PROP | Pendente | D2 | DP-SM0-12 | — |
 
 ### 17.5 POS e caixa
@@ -710,7 +717,7 @@ Os critérios de aceitação completos dos fluxos estão em [SM-0-flows.md](SM-0
 | --- | --- | --- | --- | --- | --- | --- |
 | SM-RQ-DEV-01 | Devolução autorizada, com referência ao documento original e motivo | RESP | Aprovado | D2 | DP-SM0-18 | Fluxo F-10 |
 | SM-RQ-DEV-02 | Correcções só por documento rectificativo ou anulação admitida; nunca edição | RESP; D-010; LEG F2 art. 8.º | Aprovado | D2 | — | Não existe operação de edição de documento |
-| SM-RQ-DEV-03 | Controlo de NC parciais e proibição sobre documentos anulados/totalmente rectificados | LEG F3 | Proposto | D2 | DP-SM0-18 | INV-12; devolução parcial com resíduo na última unidade (§11.1, V-12): Σ valores, bases e impostos devolvidos = valores da linha original |
+| SM-RQ-DEV-03 | Controlo de NC parciais e proibição sobre documentos anulados/totalmente rectificados | LEG F3 | Proposto | D2 | DP-SM0-18 | INV-12; devolução parcial por arredondamento do acumulado (§11.1, V-12): Σ valores, bases e impostos devolvidos nunca excede a linha e, esgotada a linha, é igual aos valores originais |
 | SM-RQ-DEV-04 | Destino do artigo devolvido (stock vendável ou quebras) | PROP | Proposto | D2 | — | Movimento correspondente |
 | SM-RQ-DEV-05 | Reembolso pela modalidade original ou numerário, conforme política | PROP | Pendente | D2 | DP-SM0-18 | — |
 

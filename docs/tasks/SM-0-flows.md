@@ -159,7 +159,7 @@ Os quatro mecanismos de pagamento são distintos (DP-SM0-19, revista na SM-0-R1)
   - CA-10.3 O operador que pede não pode autorizar a sua própria devolução (DP-SM0-18).
   - CA-10.4 O movimento de stock vai para «quebras» e não para o stock vendável.
   - CA-10.5 Evento com os dois actores, o motivo e o documento. A autorização do supervisor é de uso único, ligada a esta devolução, e não substitui a sessão do operador.
-  - CA-10.7 Devolução parcial com arredondamento: numa linha de 3 unidades que vale 1,00, devolver 1 + 1 + 1 dá 0,33 + 0,33 + **0,34** (resíduo na última); a soma é exactamente 1,00, também para base e imposto (V-12, DP-SM0-18).
+  - CA-10.7 Devolução parcial com arredondamento: numa linha de 3 unidades que vale 1,00, devolver 1 + 1 + 1 dá 0,33 + **0,34** + 0,33 (arredondamento do acumulado: 0,33 / 0,67 / 1,00); a soma é exactamente 1,00 e nunca a excede, também para base e imposto (V-12, DP-SM0-18).
   - CA-10.6 Variante de anulação: um documento nunca entregue ao adquirente é anulado com motivo `N`; um documento com NC activa não pode ser anulado (F3 n.º 31).
 - **Requisitos:** SM-RQ-DEV-01 a 04, SM-RQ-FIS-06.
 
