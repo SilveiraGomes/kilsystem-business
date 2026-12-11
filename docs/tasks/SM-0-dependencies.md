@@ -2,6 +2,12 @@
 
 - Estado: **proposta documental.** Parte de [SM-0](SM-0.md). Não autoriza nenhuma tarefa, não inicia E1.07-D3-A, D4 nem E1.08, não activa autoridade empresarial e não revoga nem reinterpreta decisões aprovadas (missão §6, §9).
 - Base: `main` `9030e6e`. Estados dos gates lidos nos ficheiros de tarefa e em `docs/decisions.md` nesta sessão (verificado).
+- Revisto na [SM-0-R1](SM-0-R1.md):
+  - sequência e GO/NO-GO reconciliados com a matriz de [SM-0-decisions §1](SM-0-decisions.md#1-decisões-que-bloqueiam-implementação) (C-06);
+  - fronteira entre demonstração, testes e operação (§3.5, C-09);
+  - risco fiscal actualizado (§6, C-03).
+
+  A [D-285](../decisions.md) aprova a DP-SM0-01 (com alteração) e a DP-SM0-29 (a). **Aprovação documental não é autorização de implementação.**
 
 ## 1. Estado dos gates (verificado)
 
@@ -73,37 +79,59 @@ A última linha depende ainda da validação AGT, da assinatura fiscal e da comu
 - **Regra de NIF para Angola** (PD-09), ou outra via aprovada para a empresa do piloto ficar `ACTIVE`.
 - **Contrato comercial separado** de continuidade e *offline* (D-278 (3); DP-SM0-30).
 - **Autorização** de D3-A, D4, E1.07-E, E1.07-F e E1.08 pela ordem do plano, que esta tarefa não dá.
-- **Natureza do piloto** e validação AGT (DP-SM0-29).
+- **Natureza do piloto** e validação AGT (DP-SM0-29). A alternativa (a), piloto apenas demonstrativo, foi aprovada pela D-285; (b) e (c) continuam por decidir.
+
+### 3.5 Fronteira entre protótipo demonstrativo, testes e autorização operacional
+
+Acrescentada na SM-0-R1 (C-09; RV-SM0M-14). Torna explícito o que a DP-SM0-27 (c) e a SM-6 deixavam implícito. Sem a D4 não existe `TenantContext` derivado da sessão. Por isso nenhuma demonstração **interactiva sobre o serviço real** pode existir antes da E1.08 e da D4.
+
+| Contexto | O que pode existir | O que nunca pode existir |
+| --- | --- | --- |
+| **Protótipo da SM-UX** | Telas fora de `apps/desktop`, sem *imports* do serviço local nem de pacotes de persistência; dados fictícios de [SM-0-flows §1](SM-0-flows.md#1-dados-fictícios-comuns); valores **pré-calculados e marcados «ilustrativo»** (sem aritmética, logo sem depender das DP-SM0-05/06); faixa «SEM VALOR FISCAL — DEMONSTRAÇÃO» | Gravação em disco de dados de empresas; perfis ou permissões simulados em código de produção; ligação ao serviço; identidade KIL no lugar do cliente |
+| **Testes de domínio e de serviço (SM-1 a SM-6)** | Repositórios em memória ou bases de teste **separadas**, criadas e destruídas pelo teste; `TaxIdPolicy` de teste (D-030) e catálogo de permissões **de teste**, injectados só em código de teste; concessões explícitas por *fixtures* (D-151) | Política de teste, catálogo de teste ou *fixtures* na composição de produção; perfil «demonstração» que conceda permissões; base de uma instalação com dados reais |
+| **Operação** (SM-7 em diante) | Só depois de D3-A, D4, E1.07-E, E1.07-F, E1.08, catálogo oficial v2, PD-09 e DP-SM0-26/27/30, com autorização própria | Qualquer atalho que contorne D-272, D-276, D-278 ou D-284; consumo de `@kil/crypto-primitives`; activação de autoridade empresarial fora da D3-A |
+
+Nenhum destes contextos escreve dados empresariais reais, activa permissões de produção, inicia D3-A, D4 ou E1.08, nem activa consumidores criptográficos. A aprovação documental da SM-0, mesmo depois da D-285, **não autoriza** nenhum deles: cada um exige autorização própria do responsável.
 
 ## 4. Sequência técnica recomendada (proposta)
 
-Cada incremento exige autorização própria, branch própria, revisão independente e merge autorizado.
+Cada incremento exige autorização própria, branch própria, revisão independente e merge autorizado. As decisões prévias são as da matriz única de [SM-0-decisions §1](SM-0-decisions.md#1-decisões-que-bloqueiam-implementação), reconciliada na SM-0-R1 (C-06). Ter as decisões ratificadas é necessário, mas não basta.
 
-| Incremento | Conteúdo | Gates | Decisões prévias |
-| --- | --- | --- | --- |
-| SM-0-M | Revisão independente deste caderno | — | — |
-| SM-UX | Design das telas e protótipo navegável **fora** da aplicação (ou em pasta isolada), com dados fictícios e marca «SEM VALOR FISCAL» | — | DP-SM0-01; variantes para DP-SM0-04 e DP-SM0-19 |
-| SM-1 | Domínio puro: tipos de dinheiro e quantidade, arredondamento, catálogo, preços, cálculo de linhas e totais, testes de propriedade | — | DP-SM0-01, 02, 05, 06, 08, 09 |
-| SM-2 | Portas de equipamentos, simuladores e descodificador de etiquetas por regra aprovada | — | DP-SM0-12, 13 |
-| SM-3 | Máquinas de estados de caixa, venda, pagamentos e devolução; eventos de domínio | — | DP-SM0-14, 16, 17, 18, 19 |
-| SM-4 | Persistência SM (migrações e repositórios por tenant, testes de isolamento positivos e negativos), cadastro comercial e logotipos | — | DP-SM0-03, 07, 10, 25 |
-| SM-5 | Importação XLSX/CSV e exportação Excel/CSV/PDF | — | DP-SM0-24 |
-| SM-6 | Serviço de aplicação POS com *fixtures* de permissões em testes; demonstração ponta a ponta sem interface ligada ao serviço | — | DP-SM0-26, 27 (c) |
-| SM-7 | Integração operacional: permissões no catálogo oficial, contexto derivado, interface ligada | D3-A, D4, E1.07-E, E1.07-F, E1.08 | DP-SM0-26, 27, 30; PD-09 |
-| SM-8 | Instalação na loja do piloto | E1.10 | DP-SM0-28, 29 |
-| SM-F | Fase fiscal AGT (validação, assinatura, comunicação, SAF-T, contingência) | SM-7, SM-8 | PI-01 a PI-10; decisão comercial e jurídica |
+| Incremento | Conteúdo | Gates | Decisões prévias | Entrega |
+| --- | --- | --- | --- | --- |
+| SM-0-M | Revisão independente deste caderno (concluída, branch `docs/sm-0-m-review`) | — | — | — |
+| SM-0-R1 | Correcções C-01 a C-10 ([SM-0-R1](SM-0-R1.md)) | — | D-285 | — |
+| SM-UX | Design das telas e protótipo navegável **fora** da aplicação, com a fronteira da §3.5 | — | DP-SM0-01 e 29 (a) (aprovadas, D-285); variantes para DP-SM0-04, 19 e 26 | D1 |
+| SM-1 | Domínio puro: tipos de dinheiro e quantidade, política `ARIT-DEMO-1` injectável, catálogo, preços, cálculo de linhas e totais com os dados que a AGT exige por linha (preço sem impostos, desconto, imposto), vectores V-01 a V-19, testes de propriedade | — | DP-SM0-02, 05, 06 (provisória), 08, 09 | D1 |
+| SM-2 | Portas de equipamentos, simuladores e descodificador de etiquetas com a regra fictícia | — | DP-SM0-12, 13 (parte de demonstração) | D1 |
+| SM-3 | Máquinas de estados de caixa, venda, pagamentos, divisão por artigos, stock com saldo inicial, devolução; eventos de domínio | — | D1: DP-SM0-14, 15, 16, 19, 20. D2: DP-SM0-17, 18 | D1 / D2 |
+| SM-4 | Persistência SM (migrações e repositórios por tenant, testes de isolamento positivos e negativos), cadastro comercial e logotipos | — | DP-SM0-03, 07, 10, **25** | D1 |
+| SM-5 | Importação XLSX/CSV (preparação e promoção curta) e exportação Excel/CSV/PDF | — | DP-SM0-24 | D2 |
+| SM-6 | Serviço de aplicação POS com catálogo de permissões **de teste** e *fixtures*, só em testes (§3.5); sem interface ligada ao serviço | — | DP-SM0-26 (catálogo de teste), 27 (c) | D1 |
+| SM-7 | Integração operacional: catálogo **oficial** v2, contexto derivado, interface ligada | D3-A, D4, E1.07-E, E1.07-F, E1.08 | DP-SM0-26, 27, 30; PD-09 | PF |
+| SM-8 | Instalação numa loja | E1.10 | DP-SM0-28; 29 para lá de (a) | PF |
+| SM-F | Fase fiscal AGT (validação, assinatura, comunicação, SAF-T, contingência) | SM-7, SM-8, validação AGT | DP-SM0-06 (fiscal), 07 (real), 12 (real), 22; PI-01 a PI-12; decisão comercial e jurídica | PF |
 
 SM-1 a SM-6 não tocam no parser criptográfico, na autoridade empresarial nem na interface desktop. Alterar `apps/desktop` só depois do design aprovado e de autorização própria.
 
+**Condições verificadas na reconciliação (C-06):**
+- **SM-UX:** não depende de mais nenhuma DP além das duas aprovadas, nem de gates; precisa só da autorização própria e da fronteira da §3.5.
+- **SM-1:** não depende da DP-SM0-25. A versão anterior de SM-0-decisions §1 dizia que esta DP bloqueava «qualquer código SM»; corrigido. Deve produzir desde já os dados por linha do modelo AGT, para evitar retrabalho na SM-F (RV-SM0M-13).
+- **SM-4:** é o primeiro incremento que precisa da DP-SM0-25 (numeração das migrações face à «Migração 12» da PD-88), e também das DP-SM0-03 e 10.
+- **SM-7:** é o primeiro incremento que precisa de gates de segurança e do catálogo oficial. As SM-1 a SM-6 usam só o catálogo de teste.
+
 ## 5. GO / NO-GO
+
+Reconciliado na SM-0-R1 com a §4 e com SM-0-decisions §1.
 
 | Actividade | Parecer | Condições |
 | --- | --- | --- |
-| Design das telas (SM-UX) | **GO condicionado** | Revisão SM-0-M; aprovação do recorte (DP-SM0-01); sem alterar `apps/desktop`; dados fictícios; variantes para DP-SM0-04 e DP-SM0-19 |
-| Domínio puro e simuladores (SM-1 a SM-3) | **GO condicionado** | Autorização própria; DP-SM0-02, 05, 06 decididas |
-| Persistência SM (SM-4) | **NO-GO** até decisão | DP-SM0-25 (numeração vs. «Migração 12») e DP-SM0-03 |
-| POS operacional com operadores reais | **NO-GO** | §3: D3-A, D4, E1.07-E/F, E1.08, PD-09 e DP-SM0-27/30 |
-| Documentos com valor fiscal | **NO-GO** | Validação AGT e fase fiscal (SM-0 §12) |
+| Design das telas (SM-UX) | **GO condicionado** | DP-SM0-01 e 29 (a) aprovadas (D-285); correcções C-01 e C-02 feitas (SM-0-R1); conferência independente da SM-0-R1; **autorização própria** da SM-UX com a fronteira da §3.5; sem alterar `apps/desktop` |
+| Domínio puro e simuladores (SM-1 a SM-3) | **GO condicionado** | Autorização própria; as DP da §4 para cada incremento ratificadas |
+| Persistência SM (SM-4) | **NO-GO** até decisão | DP-SM0-25 (numeração vs. «Migração 12»), DP-SM0-03 e 10 |
+| POS operacional com operadores reais | **NO-GO** | §3: D3-A, D4, E1.07-E/F, E1.08, PD-09 e DP-SM0-27/30; fora do piloto aprovado (D-285) |
+| Piloto «sombra» com dados reais | **NO-GO** | DP-SM0-29 (b) não decidida; gates de segurança |
+| Documentos com valor fiscal; declaração de conformidade AGT | **NO-GO** | Validação AGT e fase fiscal (SM-0 §12) |
 
 ## 6. Riscos
 
@@ -111,11 +139,14 @@ SM-1 a SM-6 não tocam no parser criptográfico, na autoridade empresarial nem n
 | --- | --- |
 | Pressão para um piloto real antes das gates leva a contornar a PD-88 | Esta tarefa não o permite; só uma decisão nova e especificada (DP-SM0-27 (b)) |
 | Conflito de numeração de migrações com a «Migração 12» | DP-SM0-25 antes de SM-4 |
-| Calendário fiscal (fonte secundária) obriga a facturação electrónica antes de o KIL estar validado | Piloto «SEM VALOR FISCAL» (DP-SM0-29); confirmar PI-01 no Diário da República |
+| Calendário fiscal (revisto na SM-0-R1, C-03): segundo o comunicado da AGT de Outubro de 2026, conhecido por reprodução de terceiros, e segundo fontes secundárias, os regimes Geral e Simplificado ficam obrigados à facturação electrónica a **1-1-2027** (data do registo: 2026-12-11). O KIL não está validado; um cliente obrigado precisa entretanto de outro software validado. A obrigação depende do enquadramento de cada cliente e o limiar de 25 milhões Kz tem leituras divergentes | Piloto apenas demonstrativo, «SEM VALOR FISCAL» (D-285, DP-SM0-29 (a)); nenhuma declaração de conformidade AGT; decisão comercial e jurídica urgente sobre a validação (DP-SM0-29 (c)); confirmar PI-01 na fonte oficial (texto do comunicado e DP 71/25) |
+| Aritmética monetária com perda ou ganho de cêntimos | Política `ARIT-DEMO-1` injectável e vectores V-01 a V-19 desde a SM-1 (SM-0 §11.1 a §11.3); regra fiscal só com fonte (PI-07) |
 | Equipamentos de outro fabricante ou protocolo | Portas e simuladores; homologação por modelo (DP-SM0-13) |
 | Representação monetária errada difícil de corrigir depois de haver dados | DP-SM0-05/06 antes de SM-1 |
 
 ## 7. Descrição do pedido de integração (para preparação; sem merge)
+
+Texto original da SM-0, mantido como registo. A descrição actualizada do PR #78, depois das correcções, está em [SM-0-R1 §8](SM-0-R1.md#8-descrição-actualizada-do-pr-78).
 
 ```text
 docs: caderno de requisitos do Supermercado/POS (SM-0)
@@ -153,3 +184,4 @@ Executado nesta sessão (2026-12-11), na branch `docs/sm-0-supermarket-requireme
 - O `pnpm.cmd check` correu com o conteúdo completo dos cinco documentos; depois dele só mudaram esta secção e o parágrafo da SM-0 em `project-status.md` (texto), seguidos de novo `git diff --cached --check`.
 - **Não executado:** revisão independente (gate SM-0-M); confirmação das fontes secundárias no Diário da República; leitura das páginas do portal da AGT; protótipo de telas.
 - A publicação da branch e a igualdade `git rev-parse HEAD` = `git ls-remote origin refs/heads/docs/sm-0-supermarket-requirements` são confirmadas depois do commit e registadas no relatório de entrega (não podem constar do próprio commit).
+- Registo da SM-0 original (`4415a5a`). A validação das correcções da SM-0-R1 (102 requisitos, 18 fluxos, 36 telas) está em [SM-0-R1 §5](SM-0-R1.md#5-validação).

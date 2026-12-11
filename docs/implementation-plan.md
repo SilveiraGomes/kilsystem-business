@@ -190,7 +190,7 @@ Relação entre as funcionalidades ainda não desenvolvidas e as decisões pende
 | Ciclo de vida das empresas | Tabela de transições e auditoria (D-061); preservação do NIF (D-055) |
 | Grupos empresariais | Modelo de `BusinessGroup`, autorização e auditoria de relatórios consolidados (D-017) |
 | Módulos sectoriais | Âmbito funcional e regras de cada sector (D-018); activação por licença (D-068) |
-| Vendas, POS, facturação | Requisitos fiscais angolanos com fontes normativas. Caderno de requisitos do Supermercado/POS em [SM-0](tasks/SM-0.md) (**proposta documental**, por rever em SM-0-M e aprovar): decisões DP-SM0-01 a 30 em [SM-0-decisions](tasks/SM-0-decisions.md); gates e sequência SM-UX, SM-1 a SM-8 e SM-F em [SM-0-dependencies](tasks/SM-0-dependencies.md). Nenhum incremento SM está autorizado |
+| Vendas, POS, facturação | Requisitos fiscais angolanos com fontes normativas. Caderno de requisitos do Supermercado/POS em [SM-0](tasks/SM-0.md) (**proposta documental**, revista na SM-0-M e corrigida na [SM-0-R1](tasks/SM-0-R1.md)): a D-285 aprova o recorte em três entregas (DP-SM0-01 com alteração) e o piloto apenas demonstrativo (DP-SM0-29 (a)); as outras decisões DP-SM0 estão em [SM-0-decisions](tasks/SM-0-decisions.md); gates e sequência SM-UX, SM-1 a SM-8 e SM-F em [SM-0-dependencies](tasks/SM-0-dependencies.md). Nenhum incremento SM está autorizado |
 | Contabilidade integrada | Modelo de integração contabilística e plano de contas |
 | Offline e sincronização (modo C) | Protocolo de sincronização, conflitos e idempotência |
 | Licenciamento | Contrato do servidor de licenciamento KIL (D-009, D-067, D-068) |

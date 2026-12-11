@@ -10,10 +10,11 @@
 | Elemento | Valor fictício |
 | --- | --- |
 | Empresa cliente | Razão social «Mercado Exemplo Demo, Lda.»; nome comercial «Mercado Exemplo»; NIF `DEMO-NIF-0001` (marcador, não é um NIF); morada «Rua Fictícia, n.º 1, Luanda»; telefone `+244 000 000 000`; correio `contacto@exemplo.invalid`; logotipo «logo-exemplo.png» (imagem gerada para a demonstração) |
-| Estado da empresa | `ACTIVE` só no ambiente de demonstração, com uma `TaxIdPolicy` de teste como nos testes actuais; nunca em produção (PD-09) |
+| Estado da empresa | `ACTIVE` só em **testes**, com uma `TaxIdPolicy` de teste injectada como nos testes actuais (D-030), numa base de teste separada. A política de teste não existe na composição de produção (PD-09; fronteira em [SM-0-dependencies §3.5](SM-0-dependencies.md#35-fronteira-entre-protótipo-demonstrativo-testes-e-autorização-operacional)). No protótipo da SM-UX o estado é só um valor ilustrativo, sem serviço |
 | Estabelecimento | Código `LOJA-01`, nome «Loja Demo Centro», sector `SUPERMARKET`, telefone próprio `+244 000 000 001` |
 | Posto | `CAIXA-01` |
-| Identidades | «Operador Demo A» (perfil-modelo Operador), «Supervisor Demo B» (perfil-modelo Supervisor), «Gestor Demo C» (perfil-modelo Gestor de loja) — criadas por *fixtures* (DP-SM0-27 (c)) |
+| Identidades | «Operador Demo A» (perfil-modelo Operador, `BRANCH` em `LOJA-01`), «Supervisor Demo B» (perfil-modelo Supervisor, `BRANCH` em `LOJA-01`), «Gestor Demo C» (perfil-modelo Gestor comercial da empresa, atribuição `COMPANY_WIDE`, D-153) — criadas só por *fixtures* de teste, com concessões explícitas (D-151; DP-SM0-27 (c), não ratificada) |
+| Limites (ilustrativos) | desconto do operador até 5 % por linha e 5 % no documento; acima, segundo actor. Definidos por `pos.limits.manage` (DP-SM0-14, DP-SM0-26) |
 | Produto por unidade | «Água mineral 1,5 L (demo)», SKU `DEMO-AGUA-15`, código `DEMO-EAN-0001` (sem estrutura GS1 presumida), categoria «Bebidas», 350,00 Kz com IVA (DP-SM0-08), classificação fiscal ilustrativa |
 | Produto por peso | «Banana (demo)», SKU `DEMO-BANANA`, unidade `KG`, 1 200,00 Kz/kg, categoria «Frutas», classificação fiscal ilustrativa |
 | Regra de etiqueta | `R-DEMO-01`, definida só no simulador; não representa nenhum fabricante nem norma (DP-SM0-12) |
@@ -72,7 +73,7 @@
   - CA-04.4 A mesma etiqueta lida duas vezes cria duas linhas e um aviso (DP-SM0-12 decide se exige confirmação).
   - CA-04.5 Se a etiqueta codificar o preço e este divergir do vigente, aplica-se a DP-SM0-12.
   - CA-04.6 Variante de balança directa: peso instável ou negativo nunca é aceite; o peso é lido só quando a balança está estável.
-- **Requisitos:** SM-RQ-BAL-02, 03, 05, 07, 08.
+- **Requisitos:** SM-RQ-BAL-01, 02, 03, 05, 07, 08.
 
 ### F-05 — Abertura de caixa
 
@@ -99,6 +100,7 @@
   - CA-06.4 Se a impressão falhar, o documento continua emitido e pode ser reimpresso como «2.ª via».
   - CA-06.5 A gaveta só abre porque houve numerário.
   - CA-06.6 Nenhum montante é calculado em binary64 (verificação por testes de propriedade e revisão).
+  - CA-06.7 A segunda leitura do mesmo artigo `UN` incrementa a linha existente para quantidade 2 (fusão de linhas, [SM-0 §11.1](SM-0.md#111-política-aritmética-provisória-de-demonstração-proposta-arit-demo-1-c-04)); o imposto calcula-se sobre a linha fundida (V-08).
 - **Requisitos:** SM-RQ-VND-01, 05, SM-RQ-PAG-01, 06, 07, SM-RQ-FIS-02, 04, SM-RQ-EQP-02, 03.
 
 ### F-07 — Venda com pagamento misto (mecanismo 1)
@@ -116,7 +118,10 @@
 
 ### F-08 — Conta dividida entre dois pagadores
 
-Duas variantes, porque os mecanismos 2 e 3 têm regras diferentes (DP-SM0-19).
+Os quatro mecanismos de pagamento são distintos (DP-SM0-19, revista na SM-0-R1):
+- o 1, pagamento misto com um pagador, está no F-07;
+- este fluxo tem duas variantes, para os mecanismos 2 e 3, que entram na demonstração inicial (D1);
+- o mecanismo 4, divisão por valores, está descrito no fim e fica para o produto final.
 
 - **Variante A — vários pagadores, um documento (mecanismo 2):** total 1 590,40 Kz; «Pagador 1» paga 800,00 em numerário; «Pagador 2» paga 790,40 por cartão. Um documento para «Consumidor final».
   - CA-08A.1 Um só documento e um só adquirente; as linhas de pagamento identificam o pagador por etiqueta livre, não fiscal.
@@ -124,8 +129,11 @@ Duas variantes, porque os mecanismos 2 e 3 têm regras diferentes (DP-SM0-19).
 - **Variante B — divisão por artigos (mecanismo 3):** antes do pagamento, o operador move a banana para uma venda nova. Resultado: venda 1 (2 águas, 700,00 Kz, Pagador 1) e venda 2 (banana, 890,40 Kz, Pagador 2, com o NIF fictício `DEMO-NIF-0002`).
   - CA-08B.1 Dois documentos, dois números, cada um com o seu adquirente; a soma é igual ao total original.
   - CA-08B.2 Nenhuma linha fica duplicada nem perdida (soma das quantidades conservada).
-  - CA-08B.3 A divisão por **valores** não está disponível no MVP (pendente, DP-SM0-19).
-- **Requisitos:** SM-RQ-PAG-03, 04.
+  - CA-08B.3 Um desconto de documento ou uma promoção aplicados antes da divisão ficam repartidos pelas linhas (maior resto, [SM-0 §11.1](SM-0.md#111-política-aritmética-provisória-de-demonstração-proposta-arit-demo-1-c-04)); cada linha leva para a nova venda o seu montante já descontado.
+- **Mecanismo 4 — divisão por valores (produto final, SM-RQ-PAG-09):** **não está disponível na demonstração inicial**, mas fica no produto planeado. A formulação anterior, «não está disponível no MVP», ficou substituída.
+  - Na D1, se um cliente pedir «dividir por valores», o POS propõe a variante A: um documento e cada pagador paga a sua parte.
+  - Quando a SM-RQ-PAG-09 for activada, a variante C terá por critérios os requisitos mínimos dessa linha: soma exacta, um documento por parte, stock baixado uma vez, finalização de todas as partes ou de nenhuma.
+- **Requisitos:** SM-RQ-PAG-03, 04 (D1); SM-RQ-PAG-09 (PF).
 
 ### F-09 — Suspensão e retoma
 
@@ -144,13 +152,14 @@ Duas variantes, porque os mecanismos 2 e 3 têm regras diferentes (DP-SM0-19).
 
 - **Actores:** Operador Demo A (`pos.returns.create`), Supervisor Demo B (`pos.returns.authorize`).
 - **Telas:** UI-POS-05, UI-POS-06.
-- **Passos:** o cliente devolve 1 água do documento de F-06; o operador procura o documento pelo número; selecciona 1 unidade e o motivo «Embalagem danificada»; o supervisor autoriza com a sua credencial; o artigo vai para o local «quebras»; o reembolso de 350,00 Kz é feito em numerário; é emitida uma nota de crédito de demonstração que refere o documento original.
+- **Passos:** o cliente devolve 1 água do documento de F-06; o operador procura o documento pelo número; selecciona 1 unidade e o motivo «Embalagem danificada»; o supervisor autoriza por autorização de segundo actor ([SM-0 §9](SM-0.md#9-operações-e-permissões-proposta)); o artigo vai para o local «quebras»; o reembolso de 350,00 Kz é feito em numerário; é emitida uma nota de crédito de demonstração que refere o documento original.
 - **Critérios de aceitação:**
   - CA-10.1 A NC refere o documento de origem e o motivo; tem número próprio da série de NC de demonstração e «SEM VALOR FISCAL».
   - CA-10.2 Uma segunda devolução de 2 unidades do mesmo documento é recusada (só resta 1 por rectificar, INV-12).
   - CA-10.3 O operador que pede não pode autorizar a sua própria devolução (DP-SM0-18).
   - CA-10.4 O movimento de stock vai para «quebras» e não para o stock vendável.
-  - CA-10.5 Evento com os dois actores, o motivo e o documento.
+  - CA-10.5 Evento com os dois actores, o motivo e o documento. A autorização do supervisor é de uso único, ligada a esta devolução, e não substitui a sessão do operador.
+  - CA-10.7 Devolução parcial com arredondamento: numa linha de 3 unidades que vale 1,00, devolver 1 + 1 + 1 dá 0,33 + **0,34** + 0,33 (arredondamento do acumulado: 0,33 / 0,67 / 1,00); a soma é exactamente 1,00 e nunca a excede, também para base e imposto (V-12, DP-SM0-18).
   - CA-10.6 Variante de anulação: um documento nunca entregue ao adquirente é anulado com motivo `N`; um documento com NC activa não pode ser anulado (F3 n.º 31).
 - **Requisitos:** SM-RQ-DEV-01 a 04, SM-RQ-FIS-06.
 
@@ -187,6 +196,7 @@ Gestor carrega um XLSX ou CSV com 50 produtos fictícios; uma linha tem um SKU d
 - CA-14.1 Só XLSX e CSV são aceites; outros formatos são recusados.
 - CA-14.2 A pré-visualização mostra a linha inválida e o motivo; a confirmação fica bloqueada até corrigir; nada é gravado parcialmente.
 - CA-14.3 Os produtos importados pertencem só ao tenant do actor, mesmo que o ficheiro contenha outro identificador.
+- CA-14.4 A validação e a preparação não bloqueiam as vendas. A promoção é uma transacção curta, que torna visível todo o ficheiro ou nada. Se o catálogo mudou desde a pré-visualização, a promoção é recusada. Uma venda durante a promoção espera no máximo *X* ms, valor da DP-SM0-24 ([SM-0 §16](SM-0.md#16-concorrência-e-integridade-proposta)).
 
 ### F-15 — Recuperação depois de uma falha
 
@@ -199,3 +209,45 @@ O serviço termina a meio de F-07, depois do pagamento em numerário e antes do 
 Um segundo tenant fictício «Comércio Teste Demo, Lda.» tem um produto com o mesmo SKU `DEMO-AGUA-15`.
 - CA-16.1 Cada tenant vê e vende só o seu produto; preços, stock, documentos e logotipos nunca se cruzam.
 - CA-16.2 Pedidos com um identificador do outro tenant obtêm a mesma resposta que um recurso inexistente.
+
+## 4. Fluxos acrescentados na SM-0-R1
+
+### F-17 — Descontos de linha e de documento
+
+Fluxo novo da SM-0-R1 (C-04; RV-SM0M-02). Valores **ilustrativos**, com a política provisória `ARIT-DEMO-1` ([SM-0 §11.1](SM-0.md#111-política-aritmética-provisória-de-demonstração-proposta-arit-demo-1-c-04)). O imposto usa a taxa ilustrativa de 14 % e a variante A; não é regra fiscal (DP-SM0-06, DP-SM0-07).
+
+- **Actores:** Operador Demo A; Supervisor Demo B (segundo actor).
+- **Telas:** UI-POS-02, UI-POS-06, UI-POS-03.
+- **Passos e resultados esperados:**
+  1. Venda com 2 águas (linha fundida, 700,00) e banana 0,742 kg (890,40).
+  2. Desconto de linha de 5 % na água, dentro do limite do operador: 35,00, linha **665,00**.
+  3. Desconto de linha de 10 % na banana, acima do limite: o POS pede o segundo actor; o Supervisor Demo B autoriza; 89,04, linha **801,36**.
+  4. Desconto de documento de 50,00 Kz (3,41 % de 1 466,36), dentro do limite do operador, sem segundo actor. Repartição pelo maior resto, proporcional a 665,00 e 801,36: quotas exactas 22,6751… e 27,3248…; truncadas 22,67 + 27,32 = 49,99; o cêntimo em falta vai para a maior parte truncada (linha 1): **22,68 + 27,32 = 50,00**.
+  5. Montantes finais: água **642,32**, banana **774,04**, total **1 416,36**.
+  6. Imposto ilustrativo por linha (variante A): água 78,89 (base 563,43), banana 95,06 (base 678,98). Totais por soma: imposto 173,95, base 1 242,41, total 1 416,36.
+- **Critérios de aceitação:**
+  - CA-17.1 A ordem é sempre promoção → desconto de linha → desconto de documento → base e imposto por linha → totais por soma.
+  - CA-17.2 A soma das parcelas do desconto de documento é exactamente o desconto (50,00); também nos vectores V-03, V-04 e V-05.
+  - CA-17.3 Um desconto maior do que a linha, negativo ou acima de 100 % é recusado.
+  - CA-17.4 Acima do limite, o desconto exige autorização de segundo actor. O evento regista os dois actores e o motivo, e o operador não autoriza o próprio desconto.
+  - CA-17.5 Os limites só são alterados com `pos.limits.manage`. Um actor com `catalog.prices.manage` sem essa permissão não os altera.
+  - CA-17.6 O documento mostra o desconto por linha, sem valores negativos, e a política `ARIT-DEMO-1`, com «SEM VALOR FISCAL».
+  - CA-17.7 Totais do documento = soma das linhas, sem recálculo ao nível do documento.
+  - CA-17.8 Repetir a aplicação do desconto com a mesma chave e o mesmo pedido não o duplica; com outro conteúdo, é conflito (INV-16).
+- **Requisitos:** SM-RQ-PRD-11, SM-RQ-VND-02, SM-RQ-CX-03, SM-RQ-ARQ-08.
+
+### F-18 — Saldo inicial e venda sem stock
+
+Fluxo novo da SM-0-R1 (C-05; RV-SM0M-05). Política proposta da DP-SM0-20, não ratificada.
+
+- **Actores:** Gestor Demo C (`stock.opening_balances.create`); Supervisor Demo B (`stock.adjustments.approve`); Operador Demo A.
+- **Telas:** UI-STK-09, UI-STK-02, UI-POS-02.
+- **Passos:** 1. O gestor regista o saldo inicial de 48 UN de `DEMO-AGUA-15` no local de loja, com o motivo «Abertura da demonstração». 2. O supervisor aprova. 3. Ainda sem saldo inicial de «Banana (demo)», o operador tenta vendê-la.
+- **Critérios de aceitação:**
+  - CA-18.1 O movimento é `OPENING_BALANCE`, com motivo, os dois actores e a origem visível no histórico. Quem regista não aprova.
+  - CA-18.2 Só existe um `OPENING_BALANCE` por produto e local. Correcções posteriores são ajustes de inventário (SM-RQ-STK-03), nunca um segundo saldo inicial.
+  - CA-18.3 Com a política `BLOQUEAR` (por omissão), a venda da banana sem saldo é recusada na mesma transacção, com mensagem operacional. Nenhum documento nem movimento é criado.
+  - CA-18.4 A venda de 2 águas deixa o saldo em 46. Uma venda que o levaria abaixo de 0 é recusada.
+  - CA-18.5 Uma excepção `PERMITIR_COM_ALERTA` só existe por acto explícito com `stock.negative_policy.manage`, com motivo e prazo. Aparece no relatório diário de negativos e nunca se aplica a produtos com lote e validade.
+  - CA-18.6 Repetir o registo do saldo com a mesma chave e o mesmo pedido não duplica a entrada.
+- **Requisitos:** SM-RQ-STK-01, 02, 10, 11, 12.

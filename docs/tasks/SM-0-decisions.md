@@ -1,28 +1,44 @@
 # SM-0 — Decisões pendentes e alternativas
 
-- Estado: **proposta — nenhuma destas decisões está tomada.** Nada aqui é registado em `docs/decisions.md` até o responsável decidir (AGENTS.md, «Continuidade entre agentes»).
+- Estado (revisto na [SM-0-R1](SM-0-R1.md)):
+  - **aprovadas pela [D-285](../decisions.md):** a DP-SM0-01, **com alteração** (três entregas), e a alternativa (a) da DP-SM0-29 (piloto apenas demonstrativo);
+  - **propostas, não ratificadas:** as outras **28**. Nada mais é registado em `docs/decisions.md` até o responsável decidir (AGENTS.md, «Continuidade entre agentes»).
+  - **Aprovar uma DP não autoriza implementar:** cada incremento exige autorização própria (§1).
+- As recomendações revistas na SM-0-R1 seguem a revisão independente [SM-0-M](https://github.com/SilveiraGomes/kilsystem-business/blob/docs/sm-0-m-review/docs/tasks/SM-0-M.md) §4. Quando a política não está aprovada, ficam as alternativas e o estado pendente.
 - Parte de [SM-0](SM-0.md). Numeração própria DP-SM0-01 a DP-SM0-30, para não colidir com D-xxx, PD-xxx nem DP de outras tarefas.
 - Formato: contexto, alternativas, recomendação, o que bloqueia. A recomendação é só uma proposta.
 
 ## 1. Decisões que bloqueiam implementação
 
-| Bloqueia | Decisões |
-| --- | --- |
-| Qualquer código SM | DP-SM0-01 (recorte), DP-SM0-02 (pacotes), DP-SM0-05 e DP-SM0-06 (dinheiro e arredondamento), DP-SM0-25 (ordem das migrações) |
-| Persistência do catálogo e do cadastro | DP-SM0-03, DP-SM0-07, DP-SM0-09, DP-SM0-10 |
-| Operações POS com actores | DP-SM0-26 (permissões) e **DP-SM0-27 (primeira autoridade empresarial sem certificação central)** |
-| Piloto com operadores ou dados reais | DP-SM0-27, DP-SM0-29 (natureza do piloto), DP-SM0-30 (contrato comercial separado), PD-09 |
-| Adaptadores de equipamentos | DP-SM0-12, DP-SM0-13, DP-SM0-15 |
-| Design das telas de pagamento e documentos | DP-SM0-04, DP-SM0-19 (podem ser desenhadas em variantes até à decisão) |
+Matriz única, reconciliada com [SM-0-dependencies §4 e §5](SM-0-dependencies.md#4-sequência-técnica-recomendada-proposta) na SM-0-R1 (C-06). As duas tabelas dizem o mesmo. A versão anterior desta secção fazia a DP-SM0-25 bloquear «qualquer código SM»; na verdade só bloqueia a persistência (SM-4).
+
+**Regras de leitura:**
+- ter as DP de um incremento ratificadas é **condição necessária, não suficiente**: cada incremento exige ainda autorização própria do responsável, branch própria, revisão independente e merge autorizado;
+- «parte de demonstração» quer dizer que basta ratificar a alternativa que serve a demonstração (por exemplo a regra fictícia de etiqueta); a parte real fica para o produto final.
+
+| Incremento | DP que têm de estar ratificadas | Gates | Entrega |
+| --- | --- | --- | --- |
+| SM-UX (design e protótipo isolado) | DP-SM0-01 (**aprovada**, D-285) e DP-SM0-29 (a) (**aprovada**, D-285). DP-SM0-04 e DP-SM0-19 **não** bloqueiam: seguem como hipótese de trabalho, com variantes desenhadas | — | D1 |
+| SM-1 (domínio puro: dinheiro, quantidades, catálogo, linhas e totais) | DP-SM0-02, 05, 06 (parte provisória `ARIT-DEMO-1`), 08, 09 | — | D1 |
+| SM-2 (portas, simuladores, descodificador de etiquetas) | DP-SM0-12 e 13 (parte de demonstração: regra fictícia `R-DEMO-01`, só simuladores) | — | D1 |
+| SM-3 (caixa, venda, pagamentos, divisão por artigos, stock em memória) | D1: DP-SM0-14, 15, 16 (série de demonstração), 19, 20. D2: DP-SM0-17, 18 | — | D1 / D2 |
+| SM-4 (persistência SM, cadastro e logotipo) | DP-SM0-03, 07 (tabela ilustrativa marcada), 10, **25** | — | D1 |
+| SM-5 (importação e exportação) | DP-SM0-24 | — | D2 |
+| SM-6 (serviço de aplicação com *fixtures*, só em testes) | DP-SM0-26 (catálogo **de teste**), DP-SM0-27 (c) | — | D1 |
+| SM-7 (integração operacional) | DP-SM0-26 (catálogo **oficial** v2), 27, 30; PD-09 | D3-A, D4, E1.07-E, E1.07-F, E1.08 | PF |
+| SM-8 (instalação numa loja) | DP-SM0-28; DP-SM0-29 para lá da alternativa (a) já aprovada | E1.10 | PF |
+| SM-F (fase fiscal AGT) | DP-SM0-06 (parte fiscal), 07 (tabela real), 12 (regra real), 22; PI-01 a PI-12 | SM-7, SM-8, validação AGT | PF |
+
+Adiadas sem bloquear D1 nem D2: DP-SM0-22 (crédito) e DP-SM0-30 (só SM-7). DP-SM0-11 (promoções), 21 (inventário) e 23 (valorização) só são precisas nos incrementos da D2 que as usam.
 
 ## 2. Decisões
 
 ### DP-SM0-01 — Aprovação do recorte do MVP
 
-- **Contexto:** SM-0 §18 classifica cada funcionalidade.
-- **Alternativas:** (a) aprovar como proposto; (b) mover funcionalidades entre classes; (c) piloto só demonstrativo, sem classe «obrigatório» operacional.
-- **Recomendação:** (a), lido em conjunto com a DP-SM0-29.
-- **Bloqueia:** planeamento dos incrementos SM-1 em diante.
+- **Estado: APROVADA com alteração pela [D-285](../decisions.md)** (2026-12-11). Adopta-se o recorte em **três entregas** da SM-0-M §5: D1 demonstração inicial, D2 demonstração expandida, PF produto final ([SM-0 §18](SM-0.md#18-entregas-recorte-aprovado-pela-d-285)). Nenhum requisito é removido.
+- **Contexto original:** SM-0 §18 classificava cada funcionalidade em cinco classes (OBR, DEM, SEG, FORA, PEN).
+- **Alternativas consideradas:** (a) aprovar como proposto; (b) mover funcionalidades entre classes; (c) piloto só demonstrativo, sem classe «obrigatório» operacional. A recomendação inicial era (a); a SM-0-M recomendou ratificar com alteração, e foi essa a decisão.
+- **O que a aprovação não faz:** não autoriza nenhum incremento e não ratifica outra DP. A distribuição requisito a requisito é proposta, revisível pelo responsável.
 
 ### DP-SM0-02 — Organização em pacotes
 
@@ -55,11 +71,21 @@
 
 ### DP-SM0-06 — Regras de arredondamento
 
-- **Contexto:** só uma regra oficial encontrada: imposto por linha (`taxContribution`) arredondado **por excesso** ao cêntimo (DE 683/25). PI-07 aberta para as restantes.
-- **A decidir:** total da linha (peso × preço/kg); desconto percentual; desconto global e o seu rateio pelas linhas; imposto total (soma das linhas vs. por taxa); troco; quantidade lida da balança.
-- **Alternativas para o que não tem fonte:** (a) metade para cima (*half-up*) ao cêntimo; (b) metade para par (*half-even*); (c) aguardar fonte normativa antes de codificar.
-- **Recomendação:** (c) para o fiscal; para a demonstração, (a) declarado como provisório e parametrizável.
-- **Bloqueia:** SM-RQ-BAL-06, cálculo de totais.
+- **Contexto:** só uma regra oficial encontrada: imposto por linha (`taxContribution`) arredondado **por excesso** ao cêntimo (DE 683/25). PI-07 aberta para as restantes. A SM-0-M (RV-SM0M-01 e 02) mostrou que, sem ordem das operações e sem regra de repartição do resto, os totais perdem ou ganham cêntimos (vectores V-01 a V-19, [SM-0 §11.3](SM-0.md#113-vectores-de-teste-casos-da-sm-0-m-anexo-a-recalculados)).
+- **A decidir, em duas partes separadas (revisto na SM-0-R1, C-04):**
+  - **Parte provisória de demonstração:** a política `ARIT-DEMO-1` de [SM-0 §11.1](SM-0.md#111-política-aritmética-provisória-de-demonstração-proposta-arit-demo-1-c-04). Define:
+    - a ordem das operações: promoção → desconto de linha → desconto de documento → base e imposto por linha → totais por soma → repartição → troco;
+    - *half-up* nos passos sem fonte;
+    - o maior resto com desempate por posição;
+    - a fusão de linhas `UN` iguais;
+    - a devolução parcial por arredondamento do acumulado;
+    - a variante A de extracção do imposto.
+
+    É injectada, versionada e registada nos documentos de demonstração.
+  - **Parte fiscal:** a regra efectiva para documentos com valor fiscal. Fica dependente de fonte oficial (PI-07, [SM-0 §11.2](SM-0.md#112-base-tributável-imposto-e-o-que-depende-de-regra-fiscal-c-04)) e não usa a política provisória.
+- **Alternativas para o que não tem fonte:** (a) metade para cima (*half-up*) ao cêntimo; (b) metade para par (*half-even*); (c) aguardar fonte normativa antes de codificar. Para a repartição de restos: (i) maior resto com desempate por posição; (ii) resto atribuído à última parcela; (iii) resto atribuído à maior parcela.
+- **Recomendação (proposta):** parte provisória: (a) + (i), na política `ARIT-DEMO-1`. Parte fiscal: (c).
+- **Bloqueia:** SM-1 (parte provisória); SM-F (parte fiscal); SM-RQ-BAL-06.
 
 ### DP-SM0-07 — Tabela fiscal de IVA
 
@@ -70,7 +96,13 @@
 ### DP-SM0-08 — Preços e IVA
 
 - **Alternativas:** (a) preço de venda ao público com IVA incluído e base calculada; (b) preço sem IVA e IVA acrescido. Recálculo durante a venda: (i) preço fixado na linha ao registar; (ii) recalcular até ao pagamento.
-- **Recomendação:** (a) + (i), por ser o uso no retalho. A AGT pede `unitPrice` sem impostos: o adaptador deriva-o com a regra da DP-SM0-06.
+- **Derivação da base com IVA incluído (acrescentado na SM-0-R1, C-04).** A versão anterior não dizia como se obtém a base. Arredondar a base *half-up* e o imposto por excesso, sem fechar por subtracção, faz o exemplo da SM-0 dar 307,02 + 42,99 = 350,01 ≠ 350,00 (RV-SM0M-01, V-09). Variantes, detalhadas em [SM-0 §11.2](SM-0.md#112-base-tributável-imposto-e-o-que-depende-de-regra-fiscal-c-04):
+  - **A:** imposto por excesso e base por subtracção. Fecha sempre; o imposto recalculado sobre a base diverge em 12 281 de 100 000 preços;
+  - **B:** base *half-up* e imposto por subtracção. Fecha sempre; o imposto diverge de ⌈base × t⌉ em 49 124 de 100 000 preços;
+  - **C:** preço definido sem IVA, como na alternativa (b).
+
+  A combinação sem fecho fica proibida.
+- **Recomendação (proposta):** (a) + (i), por ser o uso no retalho, com a variante **A** só como provisória da demonstração. A variante fiscal escolhe-se quando se souber que relação a AGT exige ou tolera (PI-07). O adaptador AGT deriva o `unitPrice` sem impostos com a regra fiscal confirmada, nunca com a provisória.
 
 ### DP-SM0-09 — Unidades
 
@@ -89,7 +121,12 @@
 
 - **Contexto:** a missão proíbe presumir a estrutura da etiqueta.
 - **A decidir:** modelo de etiqueta (prefixo, comprimento, campos de produto, peso ou preço, casas decimais, dígito de controlo) a partir da documentação do equipamento escolhido; uma ou várias regras por estabelecimento; peso vs. preço codificado; divergência entre o preço codificado e o vigente (respeitar a etiqueta, recusar ou pedir supervisor); entrada manual de peso (proibida, ou permitida com supervisor); tara por produto.
-- **Recomendação:** regras configuráveis por estabelecimento, aprovadas e versionadas; preço da etiqueta respeitado se estiver dentro da vigência; peso manual só com supervisor.
+- **Recomendação inicial:** regras configuráveis por estabelecimento, aprovadas e versionadas; preço da etiqueta respeitado se estiver dentro da vigência; peso manual só com supervisor.
+- **Revisto na SM-0-R1 (C-10; RV-SM0M-11), proposta:**
+  - **Precedência:** uma regra de etiqueta reserva um espaço de prefixos. Um código de barras de produto que caia nesse espaço é recusado no cadastro, para que uma leitura nunca seja ambígua.
+  - **Preço codificado:** se a etiqueta codificar o preço total, a quantidade é derivada pela regra aprovada, e o imposto e o arredondamento seguem a DP-SM0-06.
+  - **Peso manual: proibido por omissão** enquanto a PI-08 (controlo metrológico) estiver aberta. A alternativa «permitido com supervisor» fica pendente dessa fonte.
+  - A demonstração usa só a regra fictícia `R-DEMO-01`; a regra real é do produto final.
 
 ### DP-SM0-13 — Equipamentos homologados
 
@@ -98,6 +135,9 @@
 ### DP-SM0-14 — Troco e limites de desconto
 
 - **Recomendação:** troco só em numerário; limite de desconto por perfil (percentagem e valor), com supervisor acima.
+- **Revisto na SM-0-R1 (C-04, C-07), proposta:**
+  - cada pagamento em modalidade que não seja numerário é ≤ ao valor em falta quando é registado; o excesso só vem do numerário (INV-07; vectores V-13 e V-14);
+  - os limites de desconto, de divergência de caixa e de reembolso em numerário são definidos por uma permissão própria, `pos.limits.manage`, e não por `catalog.prices.manage`: quem altera preços não alarga os próprios limites.
 
 ### DP-SM0-15 — TPA
 
@@ -117,17 +157,37 @@
 
 - **A decidir:** prazo máximo; devolução sem documento (proposta: proibida); segregação entre quem pede e quem autoriza; reembolso (modalidade original vs. numerário); produtos de peso variável e perecíveis.
 - **Recomendação:** sempre com documento; supervisor autoriza; reembolso em numerário até um limite e acima pela modalidade original.
+- **Devolução parcial (acrescentado na SM-0-R1, C-04; corrigido depois da conferência independente, RV-R1-02), proposta:** arredondamento do acumulado. Com `K` unidades já devolvidas no valor `R`, uma devolução de `k` unidades de uma linha de `n` unidades com montante final `L` vale `arred(L × (K + k) / n) − R`, *half-up*; o mesmo para base e imposto. A soma nunca excede `L` e, quando a linha se esgota, é exactamente `L` (V-12). Nos documentos de divisão por valores (SM-RQ-PAG-09), o INV-12 aplica-se a valores e não a quantidades.
 
-### DP-SM0-19 — Vários pagadores e divisão por valores
+### DP-SM0-19 — Vários pagadores e divisão de contas
 
 - **Contexto fiscal:** um documento tem **um** adquirente (`customerTaxID` único, DE 683/25). Vários pagadores que querem facturas próprias com o seu NIF exigem documentos separados.
-- **Alternativas:** (a) vários pagadores = linhas de pagamento etiquetadas com o pagador, um documento (consumidor final ou um NIF); divisão por artigos = vendas separadas; divisão por valores proibida no MVP; (b) divisão por valores com uma linha «fracção de conta» (fiscalmente duvidosa); (c) divisão por valores repartindo quantidades fraccionárias (impossível para artigos `UN`).
-- **Recomendação:** (a). A divisão por valores fica pendente de fonte fiscal.
+- **Quatro mecanismos, tratados em separado (revisto na SM-0-R1, C-02; RV-SM0M-04):**
+
+| Mecanismo | Requisito | Entrega | Proposta |
+| --- | --- | --- | --- |
+| 1 — Pagamento misto, um pagador | SM-RQ-PAG-02 | D1 | várias linhas de pagamento, um documento |
+| 2 — Vários pagadores, um documento | SM-RQ-PAG-03 | D1 | linhas de pagamento etiquetadas com o pagador (etiqueta não fiscal); um adquirente (consumidor final ou um NIF). Também cobre o caso comum de «cada um paga uma parte do total» sem dividir o documento |
+| 3 — Divisão por artigos, vários documentos | SM-RQ-PAG-04 | D1 | linhas movidas para vendas novas antes do pagamento; descontos e promoções repartidos antes (§11.1) |
+| 4 — Divisão por valores, vários documentos | SM-RQ-PAG-09 | PF | **fica no produto planeado.** Não está disponível na demonstração inicial e só é activada com fonte fiscal confirmada (PI-12). Requisitos mínimos na SM-RQ-PAG-09 |
+
+- **Alternativas para o mecanismo 4:** (a) documentos por parte, com o imposto repartido por taxa segundo a fonte fiscal (SM-RQ-PAG-09); (b) uma linha «fracção de conta» (fiscalmente duvidosa); (c) repartir quantidades fraccionárias (impossível para artigos `UN`).
+- **Recomendação (proposta):** mecanismos 1 a 3 como na tabela. Para o mecanismo 4, (a), activada só depois da PI-12 e por decisão do responsável. A formulação anterior, «divisão por valores proibida no MVP», é **substituída**: a divisão por valores não é proibida, está planeada para o produto final.
 
 ### DP-SM0-20 — Stock negativo
 
 - **Alternativas:** (a) proibido; (b) permitido com alerta; (c) permitido só para produtos marcados.
-- **Recomendação:** (b) no piloto (o stock inicial é incerto), com relatório de negativos.
+- **Recomendação inicial (substituída):** (b) no piloto, porque o stock inicial era incerto, com relatório de negativos. A SM-0-M (RV-SM0M-05) mostrou que o remédio para um stock inicial incerto é o **saldo inicial**, não admitir negativos.
+- **Proposta revista na SM-0-R1 (C-05), não ratificada:**
+
+| Contexto | Política |
+| --- | --- |
+| Produção e demonstração (por omissão) | `BLOQUEAR`: a saída que deixaria o saldo negativo é recusada na mesma transacção que o movimento (§16). Sem opção implícita |
+| Excepção | `PERMITIR_COM_ALERTA`, por estabelecimento ou por produto, só por acto explícito com `stock.negative_policy.manage`, com motivo, prazo de regularização, auditoria e relatório diário de negativos. Nunca para produtos com lote e validade |
+| Stock inicial incerto | Movimento `OPENING_BALANCE` (SM-RQ-STK-12, fluxo F-18), nunca negativos |
+| Valorização | Saída com saldo negativo não gera custo médio; fica pendente até à regularização (DP-SM0-23) |
+
+- **Bloqueia:** SM-3 (D1).
 
 ### DP-SM0-21 — Vendas durante inventário
 
@@ -147,6 +207,7 @@
 
 - **Contexto:** dependências novas exigem justificação, versão, manutenção e licença (AGENTS.md). As bibliotecas de XLSX têm historial de vulnerabilidades e de mudanças de licença ou distribuição.
 - **Recomendação:** avaliação própria (segurança, licença, manutenção, tamanho), com execução no serviço local e nunca no renderer; limites de tamanho e de linhas na importação; modelo de importação versionado.
+- **Acrescentado na SM-0-R1 (C-08):** a importação faz validação fora de transacção, preparação em lotes curtos e promoção numa transacção final curta ([SM-0 §16](SM-0.md#16-concorrência-e-integridade-proposta)). Esta DP fixa também o tempo máximo de espera de uma venda durante a promoção (*X* ms).
 
 ### DP-SM0-25 — Ordem das migrações
 
@@ -158,6 +219,11 @@
 
 - **Contexto:** SM-0 §9 propõe códigos candidatos; é preciso uma nova versão do catálogo oficial (D-148/D-149) e validação funcional (PD-60).
 - **A decidir:** códigos finais; granularidade; reutilizar `company.update`/`branches.update` ou criar `company.branding.update`/`branches.profile.update`; perfis-modelo sem privilégio implícito; segregação de funções.
+- **Acrescentado na SM-0-R1 (C-07), proposta:**
+  - **âmbito:** um só `authorityScope` por permissão (D-149). Uma permissão `COMPANY` exige atribuição `COMPANY_WIDE` (D-153). Os perfis de loja só reúnem permissões `BRANCH`;
+  - **limites:** permissão própria `pos.limits.manage`, separada de `catalog.prices.manage`;
+  - **segundo actor:** autorização de uso único ligada à operação e ao pedido, sem substituir a sessão do operador, com os dois actores no evento ([SM-0 §9](SM-0.md#9-operações-e-permissões-proposta)). O mecanismo, alternativas (a), (b) ou (c), fica pendente de E1.07-C/E, D4 e E1.08;
+  - **calendário:** um catálogo **de teste**, só em testes, nas SM-1 a SM-6. A nova versão do catálogo **oficial** (código de produção) só na SM-7.
 
 ### DP-SM0-27 — Primeira autoridade empresarial num piloto sem certificação central
 
@@ -168,6 +234,12 @@
   - (c) piloto apenas demonstrativo, sem operadores reais nem autoridade administrativa: perfis e atribuições criados só por *fixtures* de teste, sem exposição;
   - (d) concessão das permissões operacionais por outro canal que não a AE (contraria D-147 e PD-88; desaconselhado).
 - **Recomendação:** (c) para o MVP imediato. Se o responsável quiser operadores reais antes da Plataforma Central, (b), com especificação e revisão próprias. Ver [SM-0-dependencies.md §3](SM-0-dependencies.md#3-resposta-é-possível-operacionalizar-o-pos-local-de-uma-loja-com-autenticação-e-rbac-locais-sem-activar-a-autoridade-criptográfica-central).
+- **Fronteira escrita da alternativa (c) (acrescentado na SM-0-R1, C-09):** [SM-0-dependencies §3.5](SM-0-dependencies.md#35-fronteira-entre-protótipo-demonstrativo-testes-e-autorização-operacional). Em resumo:
+  - perfis, atribuições e a `TaxIdPolicy` de teste existem só no código de teste e em bases de teste separadas;
+  - nenhum perfil de «demonstração» concede permissões;
+  - nada disto chega à composição de produção.
+
+  A (c) **não** está ratificada (DP-SM0-29 (a) está, D-285); fica proposta.
 - **Não se infere** nenhuma revogação de D-272/D-276.
 
 ### DP-SM0-28 — Licenciamento no piloto
@@ -177,9 +249,15 @@
 
 ### DP-SM0-29 — Natureza do piloto
 
-- **Contexto:** a facturação electrónica parece já obrigatória para os regimes Geral e Simplificado (PI-01); o KIL não está validado pela AGT.
+- **Estado: alternativa (a) APROVADA pela [D-285](../decisions.md)** (2026-12-11): piloto apenas demonstrativo, com dados fictícios e documentos sem valor fiscal. As alternativas (b) e (c) **não** estão decididas.
+- **Contexto (revisto na SM-0-R1, C-03):** a versão anterior dizia que a facturação electrónica «parece já obrigatória» desde 21-09-2026. Segundo o comunicado da AGT de Outubro de 2026, conhecido só por reprodução de terceiros, e segundo fontes secundárias posteriores ([SM-0 §12.2](SM-0.md#122-obrigação-e-calendário)):
+  - a obrigação aplica-se em 2026 aos Grandes Contribuintes e fornecedores do Estado;
+  - passa a abranger os regimes Geral e Simplificado a **1-1-2027**;
+  - o regime de exclusão não está obrigado, mas pode aderir.
+
+  O limiar de 25 milhões Kz e o enquadramento de cada cliente ficam em PI-01. O KIL não está validado pela AGT e não declara conformidade.
 - **Alternativas:** (a) piloto só demonstrativo (dados fictícios); (b) piloto «sombra» numa loja real, com o software certificado do cliente a emitir os documentos e o KIL a registar só para comparação (dados reais — exige protecção de dados e as decisões de segurança); (c) iniciar já o processo de validação AGT (decisão comercial e jurídica).
-- **Recomendação:** (a) agora; (c) como decisão de negócio paralela; (b) só depois das gates de segurança.
+- **Recomendação para o que continua por decidir (proposta):** a (c) é decisão de negócio **urgente** e paralela: a obrigação dos regimes Geral e Simplificado começa a 1-1-2027, segundo fontes secundárias (data do registo: 2026-12-11). A (b) só depois dos gates de segurança. Nenhuma das duas é inferida da D-285.
 
 ### DP-SM0-30 — Contrato comercial separado (continuidade e *offline*)
 
