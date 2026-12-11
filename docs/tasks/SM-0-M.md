@@ -364,3 +364,16 @@ O MVP demonstrativo **pode avançar** independentemente dos gates operacionais a
 - Não se correu nenhum teste de código SM (não existe código).
 
 **Estado final (ver verificações abaixo):** a única alteração à árvore de trabalho da revisão é este ficheiro, não seguido e não confirmado.
+
+## Nota de encerramento (2026-12-11)
+
+Acrescentada na [SM-0-M-INT](SM-0-M-INT.md). O texto acima é o registo histórico da revisão de `4415a5a` e não foi alterado. As afirmações sobre o estado reportam-se a essa data: «GO condicionado», DP por ratificar, PR #78 em *Draft*, recorte em duas entregas.
+
+| Ponto | Estado em 2026-12-11 |
+| --- | --- |
+| Correcções C-01 a C-10 (§7) | Corrigidas na [SM-0-R1](SM-0-R1.md), commit `7e3d2273c5905f482eb08cb4eabdb1680c220d11`, só em documentação. Veredicto por correcção em SM-0-R1 §6 |
+| Achados da conferência incremental RV-R1-01 a RV-R1-09 | Fechados no commit `0aecca98e334d3fe5cc941e8c27653a07d36544f` e confirmados pelo revisor (SM-0-R1 §6.1) |
+| PR #78 | Integrado na `main`, merge `c4b89f4a9eb7a30fa8c7e7dc5f69b6599ed87668` |
+| Achados RV-SM0M-01 a RV-SM0M-25 | Estado final em SM-0-R1 §4. Os quatro Altos estão fechados; RV-SM0M-01 e 03 só no plano documental, com PI-07 e PI-01 abertas. RV-SM0M-17 está parcial. RV-SM0M-12 e 20 continuam pendentes. RV-SM0M-22 é caminho crítico externo e RV-SM0M-24 está fora do âmbito |
+| Decisões | **D-285:** DP-SM0-01 com alteração (três entregas, em vez das duas propostas na §5) e DP-SM0-29 (a). **D-286:** integração documental, CX-03 na D1 só com supervisor simulado, distribuição D1/D2/PF como referência revisível, PI-01 a PI-12 mantidas, GO para a SM-UX isolada, estudo fiscal/AGT sem submissão de certificação, NO-GO mantido. As outras 28 DP-SM0 continuam por ratificar |
+| Gate da SM-UX (§6 e §8) | GO pela D-286, dentro da fronteira do protótipo definida em [SM-0-dependencies §3.5](SM-0-dependencies.md#35-fronteira-entre-protótipo-demonstrativo-testes-e-autorização-operacional) |
