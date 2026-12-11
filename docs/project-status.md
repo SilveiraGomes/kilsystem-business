@@ -1,5 +1,21 @@
 # Estado do projecto
 
+**SM-UX — design e protótipo navegável Supermercado/POS (D1); D-286 (5) (2026-12-11).**
+- **Branch:** `feat/sm-ux-supermarket-demo`, criada numa worktree isolada (`C:/KIL-WT/sm-ux`) a partir de `origin/main` = `f5204b1` (contém `c4b89f4`, base do mandato, e a D-286). Publicada **sem merge**. Registo: [SM-UX](tasks/SM-UX.md); mapa de navegação e guia visual: [SM-UX-design](tasks/SM-UX-design.md).
+- **Entrega:** protótipo estático em `prototypes/sm-ux/` (HTML, CSS e JavaScript, sem dependências nem compilação, abre a partir do disco). Fora do `pnpm-workspace.yaml` e do `tsconfig.json`, sem `package.json`. CSP sem rede (`connect-src 'none'`), estado só em memória, *fixtures* fictícias, montantes pré-calculados e marcados «ilustrativo», faixa «SEM VALOR FISCAL — DEMONSTRAÇÃO». Telas A a H do mandato e cenários F-01 a F-08, F-11, F-16, F-17 e F-18. A divisão por valores aparece inactiva (produto final). A identidade KIL SYSTEM aparece só em texto, na tela «Sobre e licença».
+- **Sem alterações** a `apps/`, `services/`, `packages/`, migrações ou dependências. Não inicia a SM-1.
+- **Pendências registadas** em [SM-UX §6](tasks/SM-UX.md#6-decisões-e-dependências-pendentes):
+  - DEP-UX-01: guia de marca e cores KIL oficiais em falta, por isso a paleta é provisória;
+  - DEP-UX-02: logotipo oficial em falta;
+  - UX-P-01 a UX-P-05;
+  - as DP-SM0 que condicionam o protótipo.
+- **Validação:** detalhe em [SM-UX §9](tasks/SM-UX.md#9-validação).
+  - `validate.mjs`: 337/337.
+  - `git diff --check`: limpo.
+  - `pnpm.cmd check` #1: saída 1 por 2 *timeouts* PD-65 em `[ED-D05]` e `[R-S08]`, testes que esta branch não altera e que passam isolados.
+  - `pnpm.cmd check` #2: saída 0, com 2.177 aprovados, 2 falhas esperadas, 13 *builds* e zero *timeouts*.
+- **Gate seguinte:** revisão independente **SM-UX-M** (isolamento, identidade comercial do cliente, fidelidade aos requisitos, navegação). Continuam em NO-GO: SM-1, código comercial de produção, operações reais e documentos fiscais.
+
 **SM-0-M-INT — fecho e integração documental da revisão SM-0-M; D-286 (2026-12-11).**
 - **Integração:** o PR #78 (SM-0 e SM-0-R1) está na `main` (merge `c4b89f4`). A branch da revisão `docs/sm-0-m-review` (`f12a3b7`) foi reconciliada com a `main` por merge (`200ff9f`), sem *rebase* nem *force push*. A [SM-0-M](tasks/SM-0-M.md) fica preservada sem alteração, com nota de encerramento. O registo está em [SM-0-M-INT](tasks/SM-0-M-INT.md). O PR próprio fica por abrir, **sem merge**.
 - **[D-286](decisions.md):**
