@@ -44,6 +44,13 @@ Verificação de 2026-12-06 na implementação **[E1.07-CRYPTO-PD109-I](tasks/E1
 
 Antes desta tarefa o repositório não registava DP-N1 a DP-N4 como aprovadas. A D-283 usa o conteúdo do mandato como fonte (ver a tarefa, §1.1).
 
+**Actualização de 2026-12-11: fecho de RV-01 e RV-02 da revisão PD-109-I-M**, na mesma branch técnica, sem merge (tarefa, §15).
+- RV-01: `[PD109-J21]` cobre agora `1e400+` e `-0+`. A mutação A2 (retirar `+` de `NUMBER_CONTINUATION`) passa de 0 testes falhados para 1, que falha pelo resultado (`JSON_NOT_IJSON` em vez de `JSON_INVALID_SYNTAX`). `json.ts` não foi alterado.
+- RV-02: a afirmação sobre os códigos de erro foi corrigida aqui e na §3.2 da tarefa. Só documentação.
+- `pnpm.cmd check`: 2.177 + 2 falhas esperadas e 13 builds, os mesmos números de antes, porque os casos novos entram num teste já existente. `audit` e `audit --prod` limpos.
+- Não se cria PD-110: os dois achados ficam fechados antes do merge.
+- Pendente: validação incremental por um revisor diferente.
+
 **Implementação.** Só `packages/crypto-primitives/src/json.ts` (`8c635b7`). Um número é aceite se e só se:
 - `Number(t)` for finito;
 - não for zero negativo textual;
@@ -51,7 +58,9 @@ Antes desta tarefa o repositório não registava DP-N1 a DP-N4 como aprovadas. A
 
 A comparação é por algarismos e pelo texto do expoente, sem binary64 nem conversão de expoentes, com custo linear (RV-PD109M-02). O canonicalizador, `assertIJsonValue`, os digests, `verifyEd25519` e a API ficam inalterados.
 
-**Mudança a rever (R-1):** a gramática passa a ter precedência. Por exemplo, `1e400.5` passa de `JSON_NOT_IJSON` para `JSON_INVALID_SYNTAX`: 58.825 entradas malformadas mudam de código, e nenhum erro de sintaxe passa a outro código.
+**Mudança a rever (R-1):** a gramática passa a ter precedência. Por exemplo, `1e400.5` passa de `JSON_NOT_IJSON` para `JSON_INVALID_SYNTAX`: 58.825 entradas malformadas do ensaio da tarefa mudam de código. Nenhum erro de gramática dentro de um número passa a outro código.
+
+*Correcção de 2026-12-11 (RV-02):* a versão anterior dizia «nenhum erro de sintaxe passa a outro código», o que é falso em geral. Entradas com um número agora recusado pela política seguido de texto inválido passam de `JSON_INVALID_SYNTAX` para `JSON_NOT_IJSON` (`-0 1`, `-0x`, `[-0 x]`). Todas as mudanças de código observadas ocorrem em entradas malformadas, que continuam rejeitadas. Não se afirma que todas as entradas antes classificadas como `JSON_INVALID_SYNTAX` mantêm esse código (tarefa, §3.2).
 
 **Resultados:**
 - testes (`634c79e`): `[CP-J07]`/`[CP-J08]` mudam exactamente nas 5 linhas previstas, e há 115 casos novos (P-1 a P-4 com semente `0x1092032`);
