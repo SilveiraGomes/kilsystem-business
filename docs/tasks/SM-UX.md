@@ -1,6 +1,6 @@
 # SM-UX — Design e protótipo navegável Supermercado/POS (D1)
 
-- Estado: **revisto pela SM-UX-M (GO condicionado) e corrigido pela [SM-UX-R1](SM-UX-R1.md) (UXM-01 a UXM-08, [D-287](../decisions.md)); aguarda revisão incremental independente.** Branch `feat/sm-ux-supermarket-demo`, PR #80 em rascunho, **sem merge**. As secções seguintes descrevem a entrega original (`e278296`); as alterações da correcção estão na SM-UX-R1.
+- Estado: **integrado na `main` pelo PR #80 (merge `2664fc6`), integração ratificada pela [D-288](../decisions.md).** Revisto pela [SM-UX-M](SM-UX-M.md) (GO condicionado), corrigido pela [SM-UX-R1](SM-UX-R1.md) (UXM-01 a UXM-08, [D-287](../decisions.md)) e confirmado pela revisão incremental [SM-UX-R1-M](SM-UX-R1-M.md) (GO). Fecho documental na [SM-UX-M-INT](SM-UX-M-INT.md). As secções seguintes descrevem a entrega original (`e278296`); as alterações da correcção estão na SM-UX-R1.
 - Mandato: «KIL BUSINESS — SM-UX — Design e protótipo navegável Supermercado/POS — D1», decisão do responsável de 2026-12-11, ao abrigo da [D-286](../decisions.md) (5): GO para a SM-UX isolada, dentro da fronteira de [SM-0-dependencies §3.5](SM-0-dependencies.md#35-fronteira-entre-protótipo-demonstrativo-testes-e-autorização-operacional). Executor: Claude Code.
 - Proibições respeitadas:
   - nenhuma alteração a `apps/desktop`, `services`, `packages/database`, migrações ou outros módulos de produção;

@@ -1,6 +1,24 @@
 # Estado do projecto
 
-**SM-UX-R1 — correcção dirigida do protótipo Supermercado/POS após a revisão SM-UX-M; D-287 (2026-12-12).**
+**SM-UX-M-INT — fecho documental das revisões SM-UX-M e SM-UX-R1-M; D-288 (2026-12-12).**
+- **Integração:** o PR #80 (SM-UX e SM-UX-R1) está na `main` (merge `2664fc6`). A branch das revisões `docs/sm-ux-r1-review` (`45cb2ad`) foi reconciliada com a `main` por merge (`8aa1866`), sem *rebase* nem *force push*. As revisões [SM-UX-M](tasks/SM-UX-M.md) e [SM-UX-R1-M](tasks/SM-UX-R1-M.md) ficam preservadas sem alteração do texto, com notas de encerramento. Registo: [SM-UX-M-INT](tasks/SM-UX-M-INT.md). O [PR documental #81](https://github.com/SilveiraGomes/kilsystem-business/pull/81) está aberto, **sem merge**.
+- **[D-288](decisions.md):**
+  - revisão incremental aprovada;
+  - UXM-01 a UXM-08 fechados;
+  - integração do PR #80 ratificada;
+  - guia de cenários recolhido por omissão no POS;
+  - RV-R1-UX-01 (Baixo) como pendência não bloqueante;
+  - 40 capturas mantidas;
+  - futura tarefa isolada autorizada para um gate de qualidade próprio dos testes do protótipo, sem alterar automaticamente o `pnpm check`.
+- **Pendências:**
+  - RV-R1-UX-01: setas na lista de passos do guia;
+  - RV-R1-UX-02 a 04: informativos;
+  - DEP-UX-01 e DEP-UX-02: recursos oficiais de marca;
+  - UXM-09 a UXM-13: informativos.
+- **Continuam sem autorização:** SM-1, persistência comercial, operações reais, emissão fiscal, D3-A, D4 e E1.08.
+- **Validação:** [SM-UX-M-INT §4](tasks/SM-UX-M-INT.md#4-validação).
+
+**SM-UX-R1 — correcção dirigida do protótipo Supermercado/POS após a revisão SM-UX-M; D-287 (2026-12-12).** *Registo histórico: o PR #80 foi integrado (`2664fc6`) e a revisão incremental foi aprovada pela D-288 (parágrafo anterior).*
 - **Branches:** worktree isolada `C:/KIL-WT/sm-ux-r1` (branch local `fix/sm-ux-r1-local`, a partir de `e278296`), publicada por *fast-forward* na branch técnica `feat/sm-ux-supermarket-demo` (PR #80, em rascunho, **sem merge**). A revisão SM-UX-M está na branch `docs/sm-ux-m-review` (`0262cb4`), que não foi alterada. Registo: [SM-UX-R1](tasks/SM-UX-R1.md).
 - **[D-287](decisions.md):**
   - GO para a SM-UX-R1;
