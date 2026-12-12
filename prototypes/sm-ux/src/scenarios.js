@@ -120,7 +120,9 @@
   function startScenario(sc) {
     const target = sc.start();
     SMUX.state.scenario = sc.id;
-    SMUX.state.scenarioGuideOpen = true;
+    // No POS o guia começa recolhido, para o total e o «Pagar» ficarem à vista (UXM-03);
+    // na retaguarda, onde a página rola, começa aberto.
+    SMUX.state.scenarioGuideOpen = !SMUX.isPosMode(SMUX.parseHash('#' + target).parts);
     navigate(target);
   }
 
@@ -198,9 +200,21 @@
     'ev-sobre': () => { fresh(); return '/sobre'; },
   };
 
+  /* Evidência da SM-UX-R1: cenários com a faixa do guia, recolhida e aberta (UXM-03). */
+  const withScenario = (id, cart, guideOpen) => () => {
+    fresh();
+    withCart(cart);
+    SMUX.state.scenario = id;
+    SMUX.state.scenarioGuideOpen = guideOpen;
+    return '/pos';
+  };
+  presets['ev-cenario-f06'] = withScenario('F-06', 'a2', false);
+  presets['ev-cenario-f07-guia'] = withScenario('F-07', 'a2b', true);
+  presets['ev-cenario-f17-guia'] = withScenario('F-17', 'a2b', true);
+
   SMUX.presets = presets;
   SMUX.applyPreset = function applyPreset(id) {
-    const fn = presets[id];
+    const fn = SMUX.ownFunction(presets, id);
     return fn ? fn() : null;
   };
 

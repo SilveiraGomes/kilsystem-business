@@ -63,6 +63,11 @@
   function processScan(rawCode, source) {
     const code = String(rawCode || '').trim().toUpperCase();
     if (!code) return;
+    if (SMUX.state.pos.modal) {
+      // Com um diálogo aberto nenhuma leitura altera a venda (UXM-02); o fundo já está inerte.
+      message('warn', 'Leitura ignorada: há um diálogo aberto.', 'Conclua ou cancele o diálogo e leia de novo. Nenhuma linha acrescentada.');
+      return;
+    }
     if (!sessionOpen()) {
       message('error', 'Caixa sem sessão aberta.', 'Abra o caixa antes de vender (F-05).');
       return;
@@ -125,14 +130,50 @@
 
   /* ---------- Acções da venda ---------- */
 
+  /** Selector estável do elemento que abriu o diálogo, para lhe devolver o foco (UXM-02). */
+  function invokerSelector(el) {
+    if (!el || !el.dataset) return null;
+    if (el.dataset.fkey) return '[data-fkey="' + el.dataset.fkey + '"]';
+    if (el.dataset.action) return '[data-action="' + el.dataset.action + '"]';
+    return null;
+  }
+
   function openModal(modal) {
-    SMUX.state.pos.modal = modal;
+    const p = SMUX.state.pos;
+    // Um diálogo que abre outro (desconto → supervisor) mantém o invocador original.
+    if (!p.modal) p.modalReturn = invokerSelector(window.document.activeElement);
+    p.modal = modal;
     SMUX.render();
   }
 
+  function openSearch() {
+    openModal({ type: 'search', q: '' });
+  }
+
+  /** Fecha o diálogo sem renderizar. Por omissão o foco volta ao invocador. */
+  function dismissModal(focus) {
+    const p = SMUX.state.pos;
+    SMUX.state.focusRequest = focus === undefined ? p.modalReturn : focus;
+    p.modal = null;
+    p.modalReturn = null;
+  }
+
+  /** Cancelamento: o foco volta ao elemento que abriu o diálogo. */
   function closeModal() {
-    SMUX.state.pos.modal = null;
+    dismissModal();
     SMUX.render();
+  }
+
+  /** Operação concluída no diálogo: o foco segue a regra geral (campo de leitura, UX-04). */
+  function finishModal(focus) {
+    dismissModal(focus || null);
+  }
+
+  /** Esc e clique fora: o mesmo que o botão de cancelamento do diálogo. */
+  function cancelModal() {
+    const cancel = window.document.querySelector('.modal [data-modal-cancel]');
+    if (cancel) cancel.click();
+    else closeModal();
   }
 
   function openDiscount() {
@@ -165,7 +206,7 @@
     }
     if (option.withinLimit) {
       applyTransition(option.action);
-      SMUX.state.pos.modal = null;
+      finishModal();
       message('success', 'Desconto de ' + option.label + ' aplicado dentro do limite do operador (5 %, ilustrativo).', 'Valores de SM-0-flows F-17.');
       SMUX.render();
       return;
@@ -193,7 +234,7 @@
       return;
     }
     applyTransition(option.action);
-    SMUX.state.pos.modal = null;
+    finishModal();
     message('success', 'Desconto de documento de 50,00 aplicado e repartido pelas linhas (22,68 + 27,32).', 'Repartição pelo maior resto, valores de SM-0-flows F-17 (ARIT-DEMO-1, proposta).');
     SMUX.render();
   }
@@ -210,13 +251,15 @@
       SMUX.render();
       return;
     }
-    SMUX.state.pos.modal = null;
     if (modal.context === 'closing') {
+      // O botão «Pedir supervisor» desaparece: o foco segue para a acção seguinte do fecho.
+      finishModal('[data-action="confirm-closing"]');
       SMUX.state.closing.authorizedBy = sup.name;
       SMUX.state.closing.reason = modal.reason;
       SMUX.render();
       return;
     }
+    finishModal();
     applyTransition(modal.action);
     message('success', 'Autorizado por ' + sup.name + ' (supervisor simulado).', 'Autorização de uso único, ligada a esta operação; a sessão do operador mantém-se. Na operação o evento regista os dois actores e o motivo.');
     SMUX.render();
@@ -462,6 +505,7 @@
       onkeydown: (e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
+          // processScan recusa a leitura se houver um diálogo aberto (UXM-02).
           processScan(e.target.value);
           e.target.value = '';
           SMUX.render();
@@ -470,7 +514,7 @@
     });
     return h(
       'div',
-      { class: 'pos-main' },
+      { class: 'pos-main pos-main-sale' },
       h(
         'section',
         { class: 'pos-left' },
@@ -488,9 +532,11 @@
         h('div', { class: 'cart-wrap' }, cartTable(cs)),
         cs.policyNote ? h('p', { class: 'field-hint' }, cs.policyNote) : null,
       ),
+      // Coluna direita: o total no topo e o «Pagar» na base ficam sempre à vista; os produtos
+      // rápidos e as acções secundárias rolam entre os dois quando a altura não chega (UXM-03).
       h(
         'aside',
-        { class: 'pos-right' },
+        { class: 'pos-right pos-right-sale' },
         h(
           'section',
           { class: 'totals', 'aria-label': 'Totais' },
@@ -502,49 +548,57 @@
           h('div', { class: 't-foot' }, illustrative(), h('span', null, 'Adquirente: Consumidor final')),
         ),
         h(
-          'section',
-          { class: 'quick', 'aria-label': 'Produtos rápidos' },
-          t.quickProducts.map((q) =>
-            h(
-              'button',
-              {
-                type: 'button',
-                class: 'quick-tile',
-                'data-code': q.code,
-                onclick: () => {
-                  processScan(q.code);
-                  SMUX.render();
+          'div',
+          { class: 'pos-right-scroll' },
+          h(
+            'section',
+            { class: 'quick', 'aria-label': 'Produtos rápidos' },
+            t.quickProducts.map((q) =>
+              h(
+                'button',
+                {
+                  type: 'button',
+                  class: 'quick-tile',
+                  'data-code': q.code,
+                  onclick: () => {
+                    processScan(q.code);
+                    SMUX.render();
+                  },
                 },
-              },
-              h('strong', null, q.label),
-              h('span', null, amt(q.detail)),
+                h('strong', null, q.label),
+                h('span', null, amt(q.detail)),
+              ),
             ),
           ),
+          posActions(cs),
         ),
-        h(
-          'section',
-          { class: 'pos-actions', 'aria-label': 'Acções' },
-          button('Pesquisar', { kbd: 'F1', size: 'lg', onClick: () => openModal({ type: 'search', q: '' }), action: 'search', keys: 'F1' }),
-          button('Ler balança', { kbd: 'F3', size: 'lg', onClick: () => { readScale(); SMUX.render(); }, action: 'read-scale', keys: 'F3' }),
-          button('Desconto de linha', { kbd: 'F4', size: 'lg', onClick: openDiscount, action: 'line-discount', keys: 'F4' }),
-          button('Desconto de documento', { kbd: 'F6', size: 'lg', onClick: openDocDiscount, action: 'doc-discount', keys: 'F6' }),
-          button('Suspender', { kbd: 'F7', size: 'lg', disabled: true, title: 'Suspensão e retoma: demonstração expandida (D2, F-09)' }),
-          button('Dividir conta', { kbd: 'F9', size: 'lg', onClick: goSplit, action: 'split', keys: 'F9' }),
-          button('Anular venda', {
-            size: 'lg',
-            variant: 'secondary',
-            disabled: !cs.lines.length,
-            title: 'Na operação exige supervisor e motivo (F-12). Aqui só limpa o carrinho simulado.',
-            onClick: () => {
-              cur().cart = 'vazio';
-              SMUX.state.pos.selected = 0;
-              message('info', 'Venda em curso anulada (simulado).', 'Sem número, sem documento e sem movimento de stock. Na operação exige supervisor e motivo (F-12, D2).');
-              SMUX.render();
-            },
-          }),
-          button('Pagar', { kbd: 'F10', variant: 'accent', size: 'xl', extraClass: 'pay-btn', onClick: goPay, action: 'pay', keys: 'F10' }),
-        ),
+        h('div', { class: 'pay-bar' }, button('Pagar', { kbd: 'F10', variant: 'accent', size: 'xl', extraClass: 'pay-btn', onClick: goPay, action: 'pay', keys: 'F10' })),
       ),
+    );
+  }
+
+  function posActions(cs) {
+    return h(
+      'section',
+      { class: 'pos-actions', 'aria-label': 'Acções' },
+      button('Pesquisar', { kbd: 'F1', size: 'lg', onClick: openSearch, action: 'search', keys: 'F1' }),
+      button('Ler balança', { kbd: 'F3', size: 'lg', onClick: () => { readScale(); SMUX.render(); }, action: 'read-scale', keys: 'F3' }),
+      button('Desconto de linha', { kbd: 'F4', size: 'lg', onClick: openDiscount, action: 'line-discount', keys: 'F4' }),
+      button('Desconto de documento', { kbd: 'F6', size: 'lg', onClick: openDocDiscount, action: 'doc-discount', keys: 'F6' }),
+      button('Suspender', { kbd: 'F7', size: 'lg', disabled: true, title: 'Suspensão e retoma: demonstração expandida (D2, F-09)' }),
+      button('Dividir conta', { kbd: 'F9', size: 'lg', onClick: goSplit, action: 'split', keys: 'F9' }),
+      button('Anular venda', {
+        size: 'lg',
+        variant: 'secondary',
+        disabled: !cs.lines.length,
+        title: 'Na operação exige supervisor e motivo (F-12). Aqui só limpa o carrinho simulado.',
+        onClick: () => {
+          cur().cart = 'vazio';
+          SMUX.state.pos.selected = 0;
+          message('info', 'Venda em curso anulada (simulado).', 'Sem número, sem documento e sem movimento de stock. Na operação exige supervisor e motivo (F-12, D2).');
+          SMUX.render();
+        },
+      }),
     );
   }
 
@@ -566,11 +620,16 @@
 
   /* ---------- Modais: pesquisa, descontos, supervisor ---------- */
 
+  /**
+   * Diálogo modal (UXM-02): role="dialog", aria-modal e nome dado pelo título; o fundo fica
+   * inerte (app.js), o foco entra no controlo marcado com data-autofocus ou no primeiro, Tab
+   * circula dentro, e Esc ou o clique fora equivalem ao botão de cancelamento.
+   */
   function modalFrame(title, refs, body, footer) {
     return h(
       'div',
-      { class: 'modal-backdrop', onclick: (e) => { if (e.target === e.currentTarget) closeModal(); } },
-      h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('header', { class: 'modal-head' }, h('h2', null, title), refs ? h('div', { class: 'refs' }, refs.map((r) => h('span', { class: 'ref' }, r))) : null), h('div', { class: 'modal-body' }, body), h('footer', { class: 'modal-foot' }, footer)),
+      { class: 'modal-backdrop', onclick: (e) => { if (e.target === e.currentTarget) cancelModal(); } },
+      h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'modal-title', tabindex: '-1' }, h('header', { class: 'modal-head' }, h('h2', { id: 'modal-title' }, title), refs ? h('div', { class: 'refs' }, refs.map((r) => h('span', { class: 'ref' }, r))) : null), h('div', { class: 'modal-body' }, body), h('footer', { class: 'modal-foot' }, footer)),
     );
   }
 
@@ -578,7 +637,7 @@
     const q = modal.q.trim().toLowerCase();
     const results = tenant().products.filter((p) => !q || p.desc.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || (p.barcode || '').toLowerCase().includes(q));
     const pick = (p) => () => {
-      SMUX.state.pos.modal = null;
+      finishModal();
       if (!p.sellable) {
         message('error', 'Produto não disponível para venda.', p.notSellableReason);
       } else if (p.unit === 'KG') {
@@ -627,7 +686,7 @@
             )
           : emptyState('Nenhum produto encontrado', 'Tente outra descrição ou leia o código.'),
       ],
-      [button('Fechar', { kbd: 'Esc', onClick: closeModal })],
+      [button('Fechar', { kbd: 'Esc', onClick: closeModal, cancel: true, fkey: 'modal-cancel' })],
     );
   }
 
@@ -649,7 +708,7 @@
               options.map((o) =>
                 h(
                   'button',
-                  { type: 'button', class: 'option', 'data-option': o.action, onclick: () => chooseDiscount(o) },
+                  { type: 'button', class: 'option', 'data-option': o.action, 'data-fkey': 'opt-' + o.action, onclick: () => chooseDiscount(o) },
                   h('strong', null, o.label),
                   h('span', null, o.invalid ? 'Exemplo de valor inválido' : 'Desconto ' + amt(o.value) + ' → linha ' + amt(o.result)),
                   o.invalid ? badge('Recusado', 'error') : o.withinLimit ? badge('Dentro do limite', 'ok') : badge('Requer supervisor', 'warn'),
@@ -658,7 +717,7 @@
             )
           : emptyState('Sem descontos previstos para esta linha', 'No cenário F-17 os descontos são na água (5 %) e na banana (10 %).'),
       ],
-      [button('Cancelar', { kbd: 'Esc', onClick: closeModal })],
+      [button('Cancelar', { kbd: 'Esc', onClick: closeModal, cancel: true, fkey: 'modal-cancel' })],
     );
   }
 
@@ -671,10 +730,10 @@
         h('p', { class: 'field-hint' }, 'Dentro do limite do operador (5 % do documento, ilustrativo). A repartição pelas linhas é pré-calculada (maior resto, F-17).'),
         modal.error ? alertBox('error', null, modal.error) : null,
         options.length
-          ? h('div', { class: 'option-list' }, options.map((o) => h('button', { type: 'button', class: 'option', 'data-option': o.action, onclick: () => chooseDocDiscount(o) }, h('strong', null, amt(o.label)), badge('Dentro do limite', 'ok'))))
+          ? h('div', { class: 'option-list' }, options.map((o) => h('button', { type: 'button', class: 'option', 'data-option': o.action, 'data-fkey': 'opt-' + o.action, onclick: () => chooseDocDiscount(o) }, h('strong', null, amt(o.label)), badge('Dentro do limite', 'ok'))))
           : emptyState('Sem desconto de documento previsto', 'Esta empresa fictícia não tem cenário de desconto.'),
       ],
-      [button('Cancelar', { kbd: 'Esc', onClick: closeModal })],
+      [button('Cancelar', { kbd: 'Esc', onClick: closeModal, cancel: true, fkey: 'modal-cancel' })],
     );
   }
 
@@ -688,6 +747,8 @@
         {
           class: 'input',
           'data-fkey': 'sup-reason',
+          // Na aprovação noutro posto o motivo é o primeiro campo do diálogo.
+          'data-autofocus': modal.variant === 'remoto' ? 'true' : null,
           onchange: (e) => {
             modal.reason = e.target.value;
             modal.error = null;
@@ -712,6 +773,7 @@
             role: 'tab',
             class: 'tab' + (modal.variant === key ? ' active' : ''),
             'aria-selected': modal.variant === key ? 'true' : 'false',
+            'data-fkey': 'sup-tab-' + key,
             onclick: () => {
               modal.variant = key;
               modal.error = null;
@@ -732,6 +794,8 @@
             {
               class: 'input',
               'data-fkey': 'sup-who',
+              // Primeiro campo do diálogo: recebe o foco ao abrir (SM-UX-design §2.5, UXM-02).
+              'data-autofocus': 'true',
               onchange: (e) => {
                 modal.supervisor = e.target.value;
                 modal.error = null;
@@ -750,13 +814,17 @@
         reasonSelect,
       ];
     }
-    const footer = [button('Recusar', { kbd: 'Esc', onClick: () => { SMUX.state.pos.modal = null; message('info', 'Operação não autorizada. A venda mantém-se como estava.'); SMUX.render(); } })];
+    const refuse = () => {
+      message('info', 'Operação não autorizada. A venda mantém-se como estava.');
+      closeModal();
+    };
+    const footer = [button('Recusar', { kbd: 'Esc', onClick: refuse, cancel: true, fkey: 'modal-cancel', action: 'refuse' })];
     if (modal.variant === 'posto') {
-      footer.push(button('Autorizar (simulado)', { variant: 'primary', onClick: () => authorize(modal), action: 'authorize' }));
+      footer.push(button('Autorizar (simulado)', { variant: 'primary', onClick: () => authorize(modal), action: 'authorize', fkey: 'sup-authorize' }));
     } else if (modal.remote === 'idle') {
-      footer.push(button('Enviar pedido (simulado)', { variant: 'primary', onClick: () => { if (!modal.reason) { modal.error = 'Indique o motivo.'; } else { modal.remote = 'sent'; modal.error = null; } SMUX.render(); } }));
+      footer.push(button('Enviar pedido (simulado)', { variant: 'primary', fkey: 'sup-send', onClick: () => { if (!modal.reason) { modal.error = 'Indique o motivo.'; } else { modal.remote = 'sent'; modal.error = null; } SMUX.render(); } }));
     } else {
-      footer.push(button('Simular aprovação por ' + t.supervisors[0].name, { variant: 'primary', onClick: () => { modal.supervisor = t.supervisors[0].id; authorize(modal); } }));
+      footer.push(button('Simular aprovação por ' + t.supervisors[0].name, { variant: 'primary', fkey: 'sup-approve', onClick: () => { modal.supervisor = t.supervisors[0].id; authorize(modal); } }));
     }
     return modalFrame(
       'Autorização por segundo actor',
@@ -1322,5 +1390,5 @@
   };
 
   SMUX.posHeader = posHeader;
-  SMUX.pos = { processScan, readScale, openDiscount, openDocDiscount, goPay, goSplit, moveSelection, closeModal, currentSale, finalize, plansFor };
+  SMUX.pos = { processScan, readScale, openSearch, openDiscount, openDocDiscount, goPay, goSplit, moveSelection, closeModal, cancelModal, currentSale, finalize, plansFor };
 })();

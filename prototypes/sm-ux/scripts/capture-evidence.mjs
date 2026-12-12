@@ -66,6 +66,13 @@ const SHOTS = [
   ['33-guia-visual', 'ev-guia', 1440, 1500],
   ['34-sobre-licenca', 'ev-sobre', 1440, 800],
   ['35-pos-venda-1280x720', 'ev-pos-carrinho', 1280, 720],
+  // SM-UX-R1 (UXM-03, UXM-02, UXM-06): faixa do cenário no POS, recolhida e aberta, com o total
+  // e o «Pagar» visíveis; diálogo do supervisor com controlos de 44 px.
+  ['36-cenario-f06-guia-recolhido-1366x768', 'ev-cenario-f06', 1366, 768],
+  ['37-cenario-f07-guia-aberto-1366x768', 'ev-cenario-f07-guia', 1366, 768],
+  ['38-cenario-f17-guia-aberto-1280x720', 'ev-cenario-f17-guia', 1280, 720],
+  ['39-cenario-f07-guia-aberto-1920x1080', 'ev-cenario-f07-guia', 1920, 1080],
+  ['40-supervisor-dialogo-1280x720', 'ev-supervisor', 1280, 720],
 ];
 
 mkdirSync(OUT, { recursive: true });
