@@ -1,5 +1,11 @@
 # Estado do projecto
 
+**SM-1-D — preparação das decisões técnicas do Núcleo Comercial (2026-12-12), proposta documental.** Branch `docs/sm-1-domain-decisions`, baseada em `main` `b268b4d`. Registo: [SM-1-D](tasks/SM-1-D.md).
+- Formaliza, sem ratificar, as recomendações das DP-SM0-02, 05, 06 (parte demonstrativa), 08 (parte demonstrativa) e 09: pacotes e dependências, contratos públicos, escalas e limites `bigint`, `ARIT-DEMO-1`, variante A ilustrativa, unidades e matriz V-01 a V-19.
+- Corrige na SM-0 a definição textual do maior resto: os cêntimos residuais seguem as maiores **partes fraccionárias**, com desempate pela posição original. Os exemplos existentes mantêm os mesmos resultados.
+- **Sem implementação:** não cria pacotes, código, testes, dependências, persistência, *endpoints* nem alterações ao desktop; `docs/decisions.md` permanece inalterado. SM-1, fiscalidade real e PI-07 continuam sem autorização/decisão.
+- **Validação:** Node `v24.22.3`; oráculo aritmético inteiro aprovado depois de repetir uma tentativa inválida sob Node v20; `pnpm.cmd check` aprovado à primeira execução válida (2 177 + 2 esperadas, 13 *builds*); 39 eventos de limpeza, 6 desistências e os 9 caminhos confirmados ausentes; `git diff --check` final registado na tarefa.
+
 **SM-UX-M-INT — fecho documental das revisões SM-UX-M e SM-UX-R1-M; D-288 (2026-12-12).**
 - **Integração:** o PR #80 (SM-UX e SM-UX-R1) está na `main` (merge `2664fc6`). A branch das revisões `docs/sm-ux-r1-review` (`45cb2ad`) foi reconciliada com a `main` por merge (`8aa1866`), sem *rebase* nem *force push*. As revisões [SM-UX-M](tasks/SM-UX-M.md) e [SM-UX-R1-M](tasks/SM-UX-R1-M.md) ficam preservadas sem alteração do texto, com notas de encerramento. Registo: [SM-UX-M-INT](tasks/SM-UX-M-INT.md). O [PR documental #81](https://github.com/SilveiraGomes/kilsystem-business/pull/81) está aberto, **sem merge**.
 - **[D-288](decisions.md):**

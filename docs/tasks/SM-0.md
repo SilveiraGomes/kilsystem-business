@@ -327,7 +327,7 @@ Movimento de stock: `{id, tenantId, branchId, locationId, productId, variantId?,
 | 7 | Repartição por pagadores ou partes (mecanismos 2 e 4) | método do maior resto sobre o total do documento |
 | 8 | Pagamento e troco | cada pagamento que não seja numerário ≤ valor em falta; troco = numerário entregue − valor em falta antes do numerário; troco ≤ numerário entregue (INV-07) |
 
-**Método do maior resto.** Para repartir um montante `M` (em cêntimos) por pesos `p₁…pₙ`: (1) calcular as quotas exactas `M × pᵢ / Σp`; (2) truncar cada quota ao cêntimo; (3) distribuir os cêntimos em falta, um a um, pelas quotas com **maior parte truncada**; (4) **desempate determinístico:** em restos iguais, ganha a linha (ou o pagador, ou a parte) de **menor posição** na venda. Linhas com peso zero não recebem parcela. A soma é sempre exactamente `M` (INV-17).
+**Método do maior resto.** Para repartir um montante `M` (em cêntimos) por pesos `p₁…pₙ`: (1) calcular as quotas exactas `M × pᵢ / Σp`; (2) truncar cada quota ao cêntimo; (3) distribuir os cêntimos em falta, um a um, pelas quotas com **maior parte fraccionária**; (4) **desempate determinístico:** em restos iguais, ganha a linha (ou o pagador, ou a parte) de **menor posição** na venda. Linhas com peso zero não recebem parcela. A soma é sempre exactamente `M` (INV-17).
 
 **Fusão de linhas.** Ler de novo um artigo `UN` com o mesmo produto, preço, promoção e desconto **incrementa a quantidade da linha existente** (uma linha por combinação). Artigos de peso variável **nunca** se fundem: cada leitura ou etiqueta é uma linha (CA-04.4). A fusão muda o imposto em cêntimos (vector V-08), por isso a regra é fixa e declarada na política.
 
