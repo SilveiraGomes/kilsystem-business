@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="pt-AO">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!--
+      Fronteira do protótipo (SM-0-dependencies §3.5): a política abaixo proíbe qualquer
+      ligação de rede (connect-src 'none'), recursos externos, formulários e frames.
+      Só carrega ficheiros desta pasta e imagens em memória (data:) do logotipo carregado.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>SM-UX · Protótipo Supermercado/POS · Demonstração sem valor fiscal</title>
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <noscript>
+      <p class="noscript">Este protótipo precisa de JavaScript activo no navegador. Não comunica com nenhum serviço.</p>
+    </noscript>
+    <div id="app"></div>
+    <script src="src/fixtures.js"></script>
+    <script src="src/core.js"></script>
+    <script src="src/screens.js"></script>
+    <script src="src/pos.js"></script>
+    <script src="src/scenarios.js"></script>
+    <script src="src/app.js"></script>
+  </body>
+</html>
