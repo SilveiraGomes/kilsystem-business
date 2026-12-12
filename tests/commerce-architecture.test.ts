@@ -79,9 +79,9 @@ describe('commerce package architecture (SM-1a)', () => {
     });
   });
 
-  it('[CM-A02] has no external dependency and depends at most on shared-types', () => {
+  it('[CM-A02] has no external dependency and depends only on shared-types', () => {
     const manifest = readManifest(PACKAGE_ROOT);
-    for (const name of Object.keys(manifest.dependencies ?? {})) expect(APPROVED_WORKSPACE_IMPORTS).toContain(name);
+    expect(manifest.dependencies).toEqual({ '@kil-business/shared-types': 'workspace:*' });
     expect(manifest.devDependencies).toEqual({ typescript: 'catalog:' });
     expect(manifest.peerDependencies).toBeUndefined();
     expect(manifest.optionalDependencies).toBeUndefined();
@@ -118,6 +118,10 @@ describe('commerce package architecture (SM-1a)', () => {
     const names = Object.keys(publicApi).sort();
     expect(names).toEqual(
       [
+        'ARIT_DEMO_1',
+        'TAX_DEMO_A',
+        'createAritDemo1Policy',
+        'createTaxDemoAPolicy',
         'COMMERCE_ERROR_REASONS',
         'CommercialQuantity',
         'CommerceDomainError',

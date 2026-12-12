@@ -1,5 +1,22 @@
 # Estado do projecto
 
+**SM-1a — núcleo comercial puro implementado (2026-12-12), M1 + M2.** Branch `feat/sm-1a-commerce-core`, a partir da `main` `5f9b391`. Commits: M1 `a9c77c0` e M2 (este registo). Evidência em [SM-1a §6](tasks/SM-1a.md#6-execução-e-evidência-claude-code-2026-12-12).
+- **Entrega:** pacote `@kil-business/commerce`, dependente só de `shared-types`. Contém:
+  - tipos exactos opacos em `bigint`, com classes e protótipos congelados;
+  - gramática e DTO;
+  - unidades com a conversão `G → KG`;
+  - *half-up*, maior resto e devolução só do montante final;
+  - `ARIT-DEMO-1`/`TAX-DEMO-A` demonstrativas e injectáveis;
+  - `calculateDocument` por etapas.
+  SM1DR2EM-01/02 fechados por testes; SM1-PEND-01 mantida fora do recorte.
+- **Validação:** Node `v24.22.3`.
+  - 94 testes novos.
+  - `pnpm.cmd check` aprovado à primeira nos dois marcos; no M2, 2 271 aprovados + 2 esperadas e 14 *builds*.
+  - PD-65 sem *timeouts*; 39 eventos de limpeza e os caminhos citados ausentes.
+  - 16 mutações dirigidas: 15 detectadas e 1 equivalente (`new.target`), como previsto.
+  - *Smoke* do `dist` 5/5.
+- **Estado:** aguarda revisão independente e GO expresso de merge. SM-1b, persistência, migrações, serviços, desktop, `fiscal` e regras fiscais reais continuam NO-GO.
+
 **SM-1a — GO restrito de implementação pela D-290 (2026-12-12).** Novo mandato [SM-1a](tasks/SM-1a.md): pacote puro `packages/commerce` com tipos monetários exactos, unidades e conversões, primitivas, `ARIT-DEMO-1`/`TAX-DEMO-A` demonstrativas, operação de documento e testes; dois marcos M1/M2 na mesma branch, revisão independente e merge somente mediante GO explícito. Nenhum código implementado por este registo. SM-1b, `fiscal`, `database`, migrações, serviços, desktop, operação real, D3-A, D4, E1.08 e SM-F permanecem NO-GO. Referência normativa de contratos: D-289 e SM-1-D.
 
 **SM-1-D-INT — Gate documental ratificado pela D-289 (2026-12-12).** O PR #82 foi integrado na `main` (`3c536ccd4de58d329b2ba54e52aad7d5c1e99cdd`) após GO final da revisão SM-1-D-R2-E-M. O PR #83 integra a revisão histórica SM-1-D-M (`e2c7bf86342a785cbce91cd427b4aee9b0328c7b`). As revisões subsequentes R1-M, R2-M e R2-E-M são incorporadas sem reescrever os relatórios; ver [SM-1-D-INT](tasks/SM-1-D-INT.md). A D-289 ratifica DP-SM0-02, 05, 06 apenas demonstrativa, 08 apenas demonstrativa e 09 (primeiro recorte), preservando D-010 e D-019; `ARIT-DEMO-1` e `TAX-DEMO-A` não são regras fiscais reais. Informativos SM1DR2EM-01/02 e SM1-PEND-01 permanecem registados. **D-289 não autoriza implementar SM-1a/SM-1b nem operar ou emitir fiscalmente; implementação exige mandato separado.**

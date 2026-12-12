@@ -13,5 +13,6 @@
   },
   "types": "./dist/index.d.ts",
   "scripts": { "build": "tsc -p tsconfig.json" },
+  "dependencies": { "@kil-business/shared-types": "workspace:*" },
   "devDependencies": { "typescript": "catalog:" }
 }

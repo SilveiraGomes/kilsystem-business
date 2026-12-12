@@ -487,6 +487,7 @@ A [C3-R](tasks/E1.07-D3-PD88-P-C3-R.md) ratifica D-272 a D-275 por D-276 e fecha
 - `services/sync-service`: fronteira do futuro mecanismo de sincronização.
 - `packages/shared-types`: contratos de domínio multiempresa, de identidade, de associações, de sessões e de autorização (E1.07-D1), e interfaces de repositório, sem dependência de infraestrutura.
 - `packages/database`: persistência SQLite local (ligação, migrações, repositórios multiempresa, directório de identidades e associações); fronteira futura para PostgreSQL.
+- `packages/commerce`: núcleo comercial puro (SM-1a, D-289/D-290): tipos exactos `bigint` opacos, unidades, primitivas de arredondamento e rateio, e o documento demonstrativo `ARIT-DEMO-1`/`TAX-DEMO-A`; depende só de `shared-types`, sem persistência nem regras fiscais reais.
 - `packages/accounting`: fronteira do domínio contabilístico.
 - `packages/fiscal`: fronteira do domínio fiscal.
 - `packages/licensing`: porta de integração com licenciamento.

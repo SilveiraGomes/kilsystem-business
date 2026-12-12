@@ -165,6 +165,10 @@ importers:
         version: 5.9.3
 
   packages/commerce:
+    dependencies:
+      '@kil-business/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
     devDependencies:
       typescript:
         specifier: 'catalog:'

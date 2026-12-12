@@ -24,3 +24,28 @@ export {
   type AllocatedPart,
   type AllocationPart,
 } from './arithmetic.js';
+export type {
+  CommercialArithmeticPolicy,
+  CommercialDocumentInput,
+  CommercialDocumentResult,
+  CommercialLineInput,
+  CommercialLineResult,
+  DemonstrationTax,
+  DocumentDiscount,
+  LineDiscount,
+  PolicyReference,
+  PriceSnapshot,
+  Promotion,
+  TaxBreakdown,
+  TaxBreakdownPolicy,
+  TaxSummaryEntry,
+} from './document-types.js';
+export {
+  ARIT_DEMO_1,
+  createAritDemo1Policy,
+  createTaxDemoAPolicy,
+  TAX_DEMO_A,
+  type DemonstrationArithmeticPolicy,
+  type DemonstrationClassification,
+  type DemonstrationTaxBreakdownPolicy,
+} from './demonstration.js';
