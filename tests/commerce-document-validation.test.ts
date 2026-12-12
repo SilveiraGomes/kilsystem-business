@@ -16,6 +16,7 @@ import {
   type CommercialDocumentInput,
   type CommercialLineInput,
   type CurrencyCode,
+  type PolicyReference,
   type TaxBreakdownPolicy,
 } from '../packages/commerce/src/index';
 import { assertTenantContext, TenantContextError, type TenantId } from '../packages/shared-types/src/index';
@@ -23,6 +24,7 @@ import { INT64_MAX, outcomeOf, reasonOf } from './support/commerce-fixtures';
 import {
   demoPolicy,
   documentOf,
+  f17Document,
   lineOf,
   money,
   percent,
@@ -362,6 +364,100 @@ describe('commerce document — stage 0 order and results', () => {
       'invalid-reference',
     );
     expect(reasonOf(() => createAritDemo1Policy(null as never))).toBe('invalid-instance');
+  });
+
+  it('[PO-02] exposes a frozen facade of the captured port, never the mutable injected object (RV-SM1AM-01)', () => {
+    const demo = createTaxDemoAPolicy();
+    const reads = { reference: 0, splitIncludedTax: 0 };
+    const calls = { original: 0, replacement: 0 };
+    // Porta mutável TAX-DEMO-A v1, com leituras contadas.
+    const mutableReference = { id: 'TAX-DEMO-A', version: 1 };
+    let currentSplit: TaxBreakdownPolicy['splitIncludedTax'] = (finalAmount, tax) => {
+      calls.original += 1;
+      return demo.splitIncludedTax(finalAmount, tax);
+    };
+    const injected = {
+      get reference(): PolicyReference {
+        reads.reference += 1;
+        return mutableReference;
+      },
+      get splitIncludedTax(): TaxBreakdownPolicy['splitIncludedTax'] {
+        reads.splitIncludedTax += 1;
+        return currentSplit;
+      },
+      set splitIncludedTax(next: TaxBreakdownPolicy['splitIncludedTax']) {
+        currentSplit = next;
+      },
+    };
+    const policy = createAritDemo1Policy(injected);
+    expect(reads).toEqual({ reference: 1, splitIncludedTax: 1 });
+
+    // O chamador altera a referência original para v2 e substitui a função.
+    mutableReference.version = 2;
+    injected.splitIncludedTax = (finalAmount, tax) => {
+      calls.replacement += 1;
+      return demo.splitIncludedTax(finalAmount, tax);
+    };
+
+    const facade = policy.taxBreakdown;
+    // Object.is: `not.toBe` do Vitest compara em profundidade quando difere e leria os getters da porta.
+    expect(Object.is(facade, injected)).toBe(false);
+    expect(Object.is(facade.reference, mutableReference)).toBe(false);
+    expect(facade.reference).toEqual({ id: 'TAX-DEMO-A', version: 1 });
+
+    // O cálculo mantém a versão capturada: V-16 continua com 173,95 Kz de imposto demonstrativo.
+    const result = policy.calculateDocument(f17Document());
+    expect(result.taxAmount.toCanonicalString()).toBe('173.95');
+    expect(result.baseAmount.toCanonicalString()).toBe('1242.41');
+    expect(result.totalAmount.toCanonicalString()).toBe('1416.36');
+    expect(result.taxBreakdownPolicy).toEqual({ id: 'TAX-DEMO-A', version: 1 });
+    expect(result.taxSummary.map((entry) => entry.taxBreakdownPolicy)).toEqual([{ id: 'TAX-DEMO-A', version: 1 }]);
+    expect(calls).toEqual({ original: 2, replacement: 0 });
+
+    // A fachada usa a mesma função capturada que o cálculo.
+    const split = facade.splitIncludedTax(money('350'), { classification: 'DEMONSTRATION', rate: TaxRate.parse('14') });
+    expect(split.taxAmount.toCanonicalString()).toBe('42.99');
+    expect(calls).toEqual({ original: 3, replacement: 0 });
+
+    // Um documento que declare a referência v2 do chamador é recusado.
+    expect(
+      reasonOf(() => policy.calculateDocument(documentOf([withLine(base(), { taxBreakdownPolicy: { id: 'TAX-DEMO-A', version: 2 } })]))),
+    ).toBe('policy-mismatch');
+
+    // A porta foi lida uma única vez, na criação.
+    expect(reads).toEqual({ reference: 1, splitIncludedTax: 1 });
+
+    // A fachada é imutável.
+    expect(Object.isFrozen(facade)).toBe(true);
+    expect(Object.isFrozen(facade.reference)).toBe(true);
+    expect(() => {
+      (facade as { reference: unknown }).reference = { id: 'TAX-DEMO-A', version: 2 };
+    }).toThrow(TypeError);
+    expect(() => {
+      (facade.reference as { version: number }).version = 2;
+    }).toThrow(TypeError);
+    expect(() => {
+      (facade as { splitIncludedTax: unknown }).splitIncludedTax = () => null;
+    }).toThrow(TypeError);
+    expect(facade.reference).toEqual({ id: 'TAX-DEMO-A', version: 1 });
+    expect(policy.calculateDocument(f17Document()).taxAmount.toCanonicalString()).toBe('173.95');
+    expect(calls.replacement).toBe(0);
+  });
+
+  it('[PO-03] keeps the injected port as `this` when the facade calls the captured function', () => {
+    const receivers: boolean[] = [];
+    const demo = createTaxDemoAPolicy();
+    const port = {
+      reference: { id: 'TAX-DEMO-A', version: 1 },
+      splitIncludedTax(...args: Parameters<TaxBreakdownPolicy['splitIncludedTax']>): ReturnType<TaxBreakdownPolicy['splitIncludedTax']> {
+        receivers.push(this === port);
+        return demo.splitIncludedTax(...args);
+      },
+    };
+    const policy = createAritDemo1Policy(port);
+    policy.taxBreakdown.splitIncludedTax(money('1'), { classification: 'DEMONSTRATION', rate: TaxRate.parse('14') });
+    policy.calculateDocument(documentOf([base()]));
+    expect(receivers).toEqual([true, true]);
   });
 });
 

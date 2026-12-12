@@ -1,5 +1,17 @@
 # Estado do projecto
 
+**SM-1a-F1 — correcção dirigida de RV-SM1AM-01 (2026-12-13).** Revisão independente SM-1a-M (Codex, `review/sm-1a-independent` `08f503b`): GO condicionado com um único achado Baixo. Correcção na branch `feat/sm-1a-commerce-core` sobre `e5e5b55`, em commit único (este registo). Evidência em [SM-1a §7](tasks/SM-1a.md#7-sm-1a-f1--correcção-dirigida-de-rv-sm1am-01-claude-code-2026-12-13).
+- **Correcção:** `createAritDemo1Policy` deixa de expor a porta injectada mutável e passa a expor em `taxBreakdown` uma fachada congelada. A fachada tem a referência e a função capturadas na criação, as mesmas que o cálculo usa. A porta continua a ser lida uma vez e a função a ser chamada com a porta como `this`. Sem alteração aritmética, fiscal, de razões de erro ou de API exportada.
+- **Validação:** Node `v24.22.3`.
+  - Testes `commerce`: 96/96, com os novos PO-02 e PO-03.
+  - V-16 continua com 173,95 Kz de imposto demonstrativo, também com a porta injectada mutada depois da criação.
+  - 7/7 mutações detectadas, incluindo o regresso à retenção da porta original.
+  - *Smoke* do `dist` 14/14.
+  - `git diff --check` com saída 0.
+  - `pnpm.cmd check` com saída 0 à segunda execução; a primeira falhou no *lint* (`no-this-alias` num teste novo), corrigido. Resultado: 2 273 aprovados + 2 esperadas e 14 *builds*.
+  - PD-65: 39 eventos (33 `retry`, 6 `gave-up`), sem *timeouts*; os 9 caminhos citados estão ausentes.
+- **Estado:** RV-SM1AM-01 corrigido; aguarda revisão incremental independente limitada ao achado e GO expresso de merge do PR #86 (Draft). SM-1b, persistência, migrações, serviços, desktop, `fiscal` e regras fiscais reais continuam NO-GO.
+
 **SM-1a — núcleo comercial puro implementado (2026-12-12), M1 + M2.** Branch `feat/sm-1a-commerce-core`, a partir da `main` `5f9b391`. Commits: M1 `a9c77c0` e M2 (este registo). Evidência em [SM-1a §6](tasks/SM-1a.md#6-execução-e-evidência-claude-code-2026-12-12).
 - **Entrega:** pacote `@kil-business/commerce`, dependente só de `shared-types`. Contém:
   - tipos exactos opacos em `bigint`, com classes e protótipos congelados;

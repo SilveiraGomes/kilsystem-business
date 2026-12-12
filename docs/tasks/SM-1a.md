@@ -224,3 +224,106 @@ Não ratifica regras fiscais. Sem merge sem GO expresso do responsável.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
+
+## 7. SM-1a-F1 — Correcção dirigida de RV-SM1AM-01 (Claude Code, 2026-12-13)
+
+- **Origem:** revisão independente SM-1a-M (Codex), relatório `docs/tasks/SM-1a-M.md` na branch `review/sm-1a-independent`, commit `08f503b16120f3110254b845b8c9e35df9c2288b`. Veredicto: GO condicionado, com um único achado, **RV-SM1AM-01 (Baixo)**.
+- **Base:** `feat/sm-1a-commerce-core` em `e5e5b55c6dd3734d0c02b8090b73d72478340f4c`, confirmada igual a `origin` depois de `git fetch origin`. Worktree `C:/KIL-WT/sm-1a`.
+- **Âmbito:** só `packages/commerce/src/demonstration.ts`, `tests/commerce-document-validation.test.ts`, este ficheiro e `docs/project-status.md`. Sem alteração a M1, ao comportamento aritmético, à política demonstrativa, às 27 razões, à API exportada, a SM-1b, `database`, `fiscal`, migrações, serviços, APIs ou desktop.
+
+### 7.1 Achado e correcção
+
+**Achado:** `createAritDemo1Policy` fixava para o cálculo uma cópia congelada da referência e a função da porta, mas expunha em `policy.taxBreakdown` o objecto injectado, que é mutável. Uma alteração posterior da versão desse objecto fazia a propriedade pública divergir da versão efectivamente usada nos resultados.
+
+**Correcção:** `readTaxBreakdownPort` passa a devolver uma fachada própria (`TaxBreakdownPolicy`). A porta continua a ser lida uma única vez, como antes. A fachada:
+
+- contém a referência validada, copiada e congelada (`{ id, version }`);
+- tem como `splitIncludedTax` a função capturada na criação. A semântica de chamada mantém-se: a função original é chamada com a porta injectada como `this`, e o resultado continua a ser verificado pela etapa 3 do documento;
+- é congelada (`Object.freeze`), tal como a sua referência.
+
+`createAritDemo1Policy` expõe essa fachada em `taxBreakdown`, e o contexto interno de `calculateDocument` usa a mesma referência e a mesma função. Assim, a propriedade pública e o cálculo não podem divergir. Por omissão, a fachada envolve `TAX-DEMO-A` v1; a classificação `DEMONSTRATION` continua na própria porta e na política aritmética.
+
+### 7.2 Testes de regressão
+
+Dois testes novos em `tests/commerce-document-validation.test.ts`:
+
+| ID | Cobertura |
+| --- | --- |
+| PO-02 | Porta mutável `TAX-DEMO-A` v1 com leituras contadas; criação de `ARIT-DEMO-1`; referência original alterada para v2 e função substituída. Verifica: `policy.taxBreakdown` não é o objecto original nem a sua referência; a referência pública continua em v1; F-17/V-16 mantém imposto demonstrativo **173,95 Kz**, base 1 242,41 e total 1 416,36, com `TAX-DEMO-A` v1 no resultado e no resumo; só a função capturada é chamada, inclusive pela fachada (350,00 → imposto 42,99); um documento com a referência v2 é recusado com `policy-mismatch`; a porta é lida uma única vez (`reference` 1, `splitIncludedTax` 1) mesmo depois dos cálculos; a fachada e a referência estão congeladas e recusam com `TypeError` a atribuição de `reference`, a alteração de `version` e a substituição de `splitIncludedTax`. |
+| PO-03 | A função capturada recebe a porta injectada como `this`, tanto quando é chamada através da fachada como a partir de `calculateDocument`. |
+
+A identidade é comparada com `Object.is`: o `not.toBe` do Vitest faz uma comparação em profundidade quando os objectos diferem, e essa comparação leria os *getters* contadores da porta (ver §7.4).
+
+**Suite `commerce`:** 5 ficheiros, **96/96** (94 anteriores e 2 novos).
+
+### 7.3 Mutações dirigidas
+
+Corridas com `mutate-f1.mjs` fora do repositório sobre os 96 testes `commerce`. Cada mutação altera uma única ocorrência e repõe depois o ficheiro a partir de uma cópia em bytes. Nas 7 mutações, o SHA-256 final é igual ao original (`63e1b6c8…a8e223c4`).
+
+| ID | Mutação | Resultado | Detectada por |
+| --- | --- | --- | --- |
+| MF1 | a política volta a reter a porta original em `taxBreakdown` (regressão de RV-SM1AM-01) | detectada | PO-02 (identidade) |
+| MF2 | a fachada chama a função actual da porta em vez da capturada | detectada | PO-02 (leituras, função substituta) |
+| MF3 | a fachada expõe a referência original mutável | detectada | PO-02 |
+| MF4 | a fachada não é congelada | detectada | PO-02 |
+| MF5 | a referência da fachada não é congelada | detectada | PO-02 |
+| MF6 | a função capturada é chamada sem a porta como `this` | detectada | PO-03 |
+| M15 | variante A com imposto por defeito, repetida por estar no mesmo ficheiro | detectada | V-08 a V-10, V-15, V-16, V-18, PO-02 |
+
+Resultado: 7 de 7 mutações detectadas.
+
+### 7.4 Validação
+
+| Verificação | Resultado |
+| --- | --- |
+| Runtime | Node `v24.22.3`, activado só no processo; não houve instalação nova |
+| Testes `commerce` | 96/96 |
+| V-16 | imposto demonstrativo **173,95 Kz**, recalculado com a porta por omissão (V-16) e com a porta injectada e mutada depois da criação (PO-02 e *smoke*) |
+| *Smoke* do JavaScript compilado (`dist`, fora do Vitest) | **14/14**: leitura única; `policy.taxBreakdown !== porta`; referência v1; fachada congelada; V-16 com 173,95 e total 1 416,36; resultado em v1; só a função capturada chamada; v2 recusada com `policy-mismatch`; nenhuma releitura; três tentativas de alteração recusadas com `TypeError` |
+| `git diff --check` | saída 0 |
+| `pnpm.cmd check` | **saída 0** em 168 s: *lint* e *typecheck* aprovados; 43 ficheiros de teste com 2 273 aprovados + 2 *expected fail* (2 275); 14 `Done` de *build*, incluindo `commerce` |
+| PD-65 | nenhum *timeout*; 39 eventos `[kil-test-cleanup]` (33 `retry` e 6 `gave-up`) em 9 caminhos `kil-business-infra-*`, todos verificados ausentes depois do processo terminar |
+
+**Falhas e repetições, por ordem:**
+
+1. A primeira execução da suite `commerce` deu 95/96. O PO-02 contou 2 leituras de `reference` e 5 de `splitIncludedTax`, porque o `expect(...).not.toBe(...)` do Vitest compara em profundidade quando os objectos diferem e leu os *getters* da porta. Era um artefacto do teste, não do código: a asserção passou a usar `Object.is` e a repetição deu 96/96.
+2. A primeira compilação do `commerce` falhou com TS7006: os parâmetros da função anónima dentro de `Object.freeze` ficavam sem tipo contextual. O `tsc` emitiu o `dist` mesmo assim, e o primeiro *smoke* (14/14) correu sobre esse `dist`. Os parâmetros passaram a ter tipo explícito, a compilação deu saída 0 e o *smoke*, os testes e as mutações foram repetidos sobre o código final.
+3. O primeiro `pnpm.cmd check` falhou no *lint* (saída 1, 57 s) com `@typescript-eslint/no-this-alias` no PO-03. O teste passou a registar `this === port` em vez de guardar `this`; o *lint* dos ficheiros, os 96 testes e as 7 mutações foram repetidos, e o segundo `pnpm.cmd check` deu saída 0.
+
+Nenhum limite, *timeout* ou configuração de teste foi alterado.
+
+**Não executado:** a revisão incremental independente desta correcção e o merge.
+
+### 7.5 Recursos temporários
+
+- **Pasta:** `C:\Users\silve\AppData\Local\Temp\claude\s\644061302770\scratchpad\sm-1a-f1`, com:
+  - registos `commerce-tests-1..4.log`, `build-commerce*.log`, `dist-smoke*.log`, `mutations*.log`, `mutation-*.log`, `check.log` e `check-2.log`;
+  - *scripts* `mutate-f1.mjs` e `dist-smoke-f1.mjs`;
+  - cópia de reposição em `mutation-backups/`;
+  - `dirs.txt`, com a lista dos caminhos PD-65 verificados.
+- **Worktree:** `C:/KIL-WT/sm-1a`; o `dist` do `commerce` foi recompilado e é ignorado pelo Git.
+
+Nada foi eliminado.
+
+### 7.6 Pedido de revisão incremental
+
+Revisão independente limitada a RV-SM1AM-01, sobre o commit desta correcção:
+
+```text
+fix(commerce): fachada própria da porta de decomposição (SM-1a-F1)
+
+Fecha RV-SM1AM-01 (Baixo) da revisão SM-1a-M (08f503b):
+- createAritDemo1Policy expõe em taxBreakdown uma fachada congelada com a
+  referência copiada e a função capturadas na criação, as mesmas usadas por
+  calculateDocument; a porta injectada continua a ser lida uma única vez e
+  a função original continua a ser chamada com a porta como this;
+- PO-02: porta mutável v1 alterada para v2 e função substituída depois da
+  criação; a fachada continua em v1, V-16 mantém 173,95 Kz, v2 é recusada
+  com policy-mismatch, a fachada recusa alterações;
+- PO-03: this da função capturada preservado.
+
+Testes commerce 96/96; mutações 7/7 detectadas (incluindo o regresso à
+retenção da porta original); smoke do dist 14/14; pnpm check aprovado com
+Node 24.22.3. Sem alteração aritmética, fiscal, de razões de erro ou de API.
+Sem merge e sem SM-1b.
+```

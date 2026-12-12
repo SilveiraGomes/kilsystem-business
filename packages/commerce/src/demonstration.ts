@@ -62,8 +62,12 @@ export function createTaxDemoAPolicy(): DemonstrationTaxBreakdownPolicy {
   });
 }
 
-/** Lê a porta injectada uma vez: referência válida e função de decomposição. */
-function readTaxBreakdownPort(port: unknown): { readonly reference: PolicyReference; readonly split: DocumentPolicyContext['splitIncludedTax'] } {
+/**
+ * Lê a porta injectada uma vez: referência válida e função de decomposição. Devolve uma fachada
+ * própria e congelada (RV-SM1AM-01): a referência é uma cópia congelada e a função capturada é
+ * chamada com a porta original como `this`. Alterações posteriores à porta não chegam à fachada.
+ */
+function readTaxBreakdownPort(port: unknown): TaxBreakdownPolicy {
   if (!isPlainRecord(port)) throw new CommerceDomainError('invalid-instance', 'taxBreakdown');
   const { reference, splitIncludedTax } = copyFields(port, ['reference', 'splitIncludedTax'] as const);
   if (typeof splitIncludedTax !== 'function') throw new CommerceDomainError('invalid-instance', 'taxBreakdown.splitIncludedTax');
@@ -74,28 +78,30 @@ function readTaxBreakdownPort(port: unknown): { readonly reference: PolicyRefere
   if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1) {
     throw new CommerceDomainError('invalid-reference', 'taxBreakdown.reference');
   }
-  const split = splitIncludedTax as (this: unknown, finalAmount: Money, tax: DemonstrationTax) => unknown;
-  return {
+  // O resultado declarado pela porta continua a ser verificado pelo documento (etapa 3).
+  const split = splitIncludedTax as (this: unknown, finalAmount: Money, tax: DemonstrationTax) => TaxBreakdown;
+  return Object.freeze({
     reference: Object.freeze({ id, version }),
-    split: (finalAmount, tax) => split.call(port, finalAmount, tax),
-  };
+    splitIncludedTax: (finalAmount: Money, tax: DemonstrationTax): TaxBreakdown => split.call(port, finalAmount, tax),
+  });
 }
 
 /**
  * `ARIT-DEMO-1` versão 1, com a porta de decomposição injectada (por omissão `TAX-DEMO-A`). A
- * referência da porta é copiada na criação; o documento tem de a declarar em todas as linhas.
+ * porta é lida uma vez na criação; `taxBreakdown` expõe a fachada capturada, a mesma referência e
+ * função usadas pelo cálculo. O documento tem de declarar essa referência em todas as linhas.
  */
 export function createAritDemo1Policy(taxBreakdown: TaxBreakdownPolicy = createTaxDemoAPolicy()): DemonstrationArithmeticPolicy {
-  const port = readTaxBreakdownPort(taxBreakdown);
+  const facade = readTaxBreakdownPort(taxBreakdown);
   const context: DocumentPolicyContext = Object.freeze({
     arithmeticPolicy: ARIT_DEMO_1,
-    taxBreakdownPolicy: port.reference,
-    splitIncludedTax: port.split,
+    taxBreakdownPolicy: facade.reference,
+    splitIncludedTax: (finalAmount: Money, tax: DemonstrationTax) => facade.splitIncludedTax(finalAmount, tax),
   });
   const policy: DemonstrationArithmeticPolicy = {
     reference: ARIT_DEMO_1,
     classification: 'DEMONSTRATION',
-    taxBreakdown,
+    taxBreakdown: facade,
     calculateDocument: (input) => calculateDemonstrationDocument(input, context),
     allocate: (amount, parts) => allocateLargestRemainder(amount, parts),
     calculateAccumulatedFinalReturn: (input) => accumulatedFinalReturn(input),
