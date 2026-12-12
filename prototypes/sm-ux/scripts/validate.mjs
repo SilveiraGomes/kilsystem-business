@@ -83,6 +83,13 @@ check('fronteira', 'CSP presente', csp.length > 0, 'sem meta CSP');
 for (const directive of ["default-src 'none'", "connect-src 'none'", "script-src 'self'", "form-action 'none'", "frame-src 'none'", "object-src 'none'"]) {
   check('fronteira', `CSP contém ${directive}`, csp.includes(directive), csp);
 }
+// Por igualdade (UXM-04): qualquer origem acrescentada (por exemplo «img-src https:») falha.
+// A eficácia no navegador é verificada por scripts/browser-check.mjs.
+const EXPECTED_CSP =
+  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'";
+check('fronteira', 'CSP igual à política exigida (sem origens a mais)', csp.trim() === EXPECTED_CSP, csp);
+const browserCheck = read(join(ROOT, 'scripts', 'browser-check.mjs'));
+check('fronteira', 'browser-check.mjs exige a mesma política', browserCheck.includes(JSON.stringify(EXPECTED_CSP).slice(1, -1)) || browserCheck.includes(EXPECTED_CSP), 'política divergente entre os dois scripts');
 check('fronteira', 'index.html sem recursos externos', !/(src|href)="(https?:)?\/\//.test(html), 'recurso externo');
 const scriptSrcs = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
 check('fronteira', 'scripts locais pela ordem esperada', JSON.stringify(scriptSrcs) === JSON.stringify(SCRIPT_ORDER.map((n) => `src/${n}.js`)), scriptSrcs.join(', '));
@@ -124,6 +131,14 @@ check('legibilidade', 'texto de retaguarda ≥ 14 px', px('fs-base') >= 14, vars
 check('legibilidade', 'linhas do POS ≥ 18 px', px('fs-pos') >= 18, vars['fs-pos']);
 check('legibilidade', 'total do POS ≥ 40 px', px('fs-total') >= 40, vars['fs-total']);
 check('legibilidade', 'alvo táctil ≥ 44 px (WCAG 2.5.5)', px('touch-h') >= 44, vars['touch-h']);
+check('legibilidade', 'alvo táctil mínimo do POS ≥ 44 px (--touch-min; medição real em browser-check.mjs)', px('touch-min') >= 44, vars['touch-min']);
+{
+  // UXM-08: o ícone dos estados vazios é um elemento gráfico (WCAG 1.4.11, ≥ 3:1).
+  const rule = (css.match(/\.empty-icon\s*\{([^}]*)\}/) || [])[1] || '';
+  const token = (rule.match(/color:\s*var\(--([\w-]+)\)/) || [])[1];
+  const ok = token && vars[token] && contrast(vars[token], vars.paper) >= 3 && contrast(vars[token], vars.canvas) >= 3;
+  check('legibilidade', 'ícone de estado vazio com contraste ≥ 3:1 sobre a superfície e o fundo', ok, token ? `--${token} ${vars[token]}` : 'cor sem token');
+}
 check('legibilidade', 'sem gradientes nem animações', !/linear-gradient|radial-gradient|conic-gradient|@keyframes|animation\s*:|transition\s*:/.test(css), 'efeito encontrado');
 check('legibilidade', 'fontes do sistema (sem @font-face nem @import)', !/@font-face|@import/.test(css), 'fonte externa');
 
@@ -152,6 +167,9 @@ window.navigator.sendBeacon = trap('sendBeacon');
 for (const store of ['localStorage', 'sessionStorage', 'indexedDB']) {
   Object.defineProperty(window, store, { configurable: true, get: () => { trapped.push(store); return undefined; } });
 }
+// Impressão e janelas só simuladas: regra explícita, não um efeito acidental do jsdom (UXM-04).
+window.print = trap('window.print');
+window.open = trap('window.open');
 window.SMUX_NO_AUTOSTART = true;
 for (const name of SCRIPT_ORDER) {
   try {
@@ -715,7 +733,214 @@ flow('estados vazios: carrinho, documentos, etiqueta, pagamento e fecho sem sess
   return empties.length ? 'sem estado vazio: ' + empties.join(', ') : null;
 });
 
-check('fronteira', 'nenhuma chamada de rede ou armazenamento durante a execução', trapped.length === 0, trapped.join(', '));
+/* ---------- SM-UX-R1: teclado, diálogos, linhas, rotas, guia do cenário ---------- */
+
+const keyEvent = (k, target, extra) => {
+  const ev = new window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...extra });
+  (target || doc.activeElement || doc.body).dispatchEvent(ev);
+  return ev;
+};
+const salePos = (cart) => {
+  reset();
+  openSession();
+  SMUX.cur().cart = cart || 'a2b';
+  go('/pos');
+  $('#scan').focus();
+};
+const modalOpen = () => Boolean($('.modal'));
+const inModal = () => Boolean($('.modal') && $('.modal').contains(doc.activeElement));
+const openSupervisor = () => {
+  salePos('a2b');
+  SMUX.state.pos.selected = 1;
+  key('F4', $('#scan'));
+  click('[data-option="desconto:banana:10"]');
+};
+
+for (const k of ['F1', 'F3', 'F4', 'F6', 'F7', 'F9', 'F10']) {
+  flow(`UXM-04: ${k} na venda tem preventDefault (o navegador não executa a acção própria)`, () => {
+    salePos('a2b');
+    return keyEvent(k, $('#scan')).defaultPrevented ? null : 'defaultPrevented = false';
+  });
+}
+flow('UXM-01: ↓ num <select> do login não tem preventDefault e não mexe no carrinho', () => {
+  reset();
+  go('/pos');
+  const sel = $('[data-fkey="login-op"]');
+  sel.focus();
+  return keyEvent('ArrowDown', sel).defaultPrevented ? 'setas bloqueadas no <select>' : null;
+});
+flow('UXM-01: ↓/↑ no campo de leitura mudam a linha seleccionada (com preventDefault)', () => {
+  salePos('a2b');
+  SMUX.state.pos.selected = 0;
+  const ev = keyEvent('ArrowDown', $('#scan'));
+  if (!ev.defaultPrevented || SMUX.state.pos.selected !== 1) return `selecção ${SMUX.state.pos.selected}, preventDefault ${ev.defaultPrevented}`;
+  keyEvent('ArrowUp', $('#scan'));
+  return SMUX.state.pos.selected === 0 && doc.activeElement.id === 'scan' ? null : 'ArrowUp ou foco';
+});
+flow('UXM-01: com o diálogo do supervisor, ↓ em «Quem autoriza» e em «Motivo» não tem preventDefault', () => {
+  openSupervisor();
+  for (const f of ['sup-who', 'sup-reason']) {
+    const el = $(`[data-fkey="${f}"]`);
+    el.focus();
+    if (keyEvent('ArrowDown', el).defaultPrevented) return f + ': setas bloqueadas';
+  }
+  return SMUX.cur().cart === 'a2b' ? null : 'carrinho alterado';
+});
+flow('UXM-01: F-keys num campo editável do diálogo não disparam acções comerciais', () => {
+  salePos('a2b');
+  key('F1', $('#scan'));
+  const ev = keyEvent('F10', $('[data-fkey="pos-search"]'));
+  return ev.defaultPrevented && SMUX.state.route.path === '/pos' && modalOpen() ? null : `rota ${SMUX.state.route.path}`;
+});
+
+for (const [k, expected] of [
+  ['F1', (a) => a.dataset.fkey === 'pos-search'],
+  ['F4', (a) => Boolean(a.closest('.modal'))],
+  ['F6', (a) => Boolean(a.closest('.modal'))],
+]) {
+  flow(`UXM-02: ${k} abre o diálogo com o foco dentro dele`, () => {
+    salePos('a2b');
+    key(k, $('#scan'));
+    return modalOpen() && expected(doc.activeElement) ? null : 'foco em ' + (doc.activeElement.id || doc.activeElement.dataset.fkey || doc.activeElement.tagName);
+  });
+}
+flow('UXM-02: supervisor — foco em «Quem autoriza», role="dialog", aria-modal e título como nome', () => {
+  openSupervisor();
+  const d = $('.modal');
+  if (doc.activeElement !== $('[data-fkey="sup-who"]')) return 'foco inicial';
+  if (d.getAttribute('role') !== 'dialog' || d.getAttribute('aria-modal') !== 'true') return 'role/aria-modal';
+  const t = doc.getElementById(d.getAttribute('aria-labelledby') || '');
+  return t && t.textContent.includes('Autorização') ? null : 'aria-labelledby';
+});
+flow('UXM-02: fundo inerte com o diálogo aberto (faixa, cabeçalho, conteúdo)', () => {
+  openSupervisor();
+  const shell = $('.shell');
+  const notInert = [...shell.children].filter((el) => !el.classList.contains('modal-backdrop') && !el.hasAttribute('inert'));
+  return notInert.length ? 'sem inert: ' + notInert.map((e) => e.className || e.tagName).join(', ') : null;
+});
+flow('UXM-02: Tab e Shift+Tab circulam dentro do diálogo; foco fora volta para dentro', () => {
+  openSupervisor();
+  const items = SMUX.focusables($('.modal'));
+  const first = items[0];
+  const last = items[items.length - 1];
+  last.focus();
+  keyEvent('Tab', last);
+  if (doc.activeElement !== first) return 'Tab no último não voltou ao primeiro';
+  keyEvent('Tab', first, { shiftKey: true });
+  if (doc.activeElement !== last) return 'Shift+Tab no primeiro não foi ao último';
+  $('#scan').focus();
+  keyEvent('Tab', doc.activeElement);
+  return inModal() ? null : 'Tab a partir do fundo não entrou no diálogo';
+});
+flow('UXM-02: leitura durante a autorização do supervisor não altera o carrinho', () => {
+  openSupervisor();
+  const input = $('#scan');
+  input.value = 'DEMO-EAN-0001';
+  keyEvent('Enter', input);
+  SMUX.pos.processScan('ETQ-DEMO-00042-00742-K');
+  if (SMUX.cur().cart !== 'a2b') return 'carrinho alterado para ' + SMUX.cur().cart;
+  return modalOpen() && $('[data-fkey="sup-who"]') ? null : 'o diálogo fechou';
+});
+flow('UXM-02: atalhos comerciais não actuam com o diálogo aberto', () => {
+  openSupervisor();
+  key('F10', $('[data-fkey="sup-who"]'));
+  key('F1', $('[data-fkey="sup-who"]'));
+  return SMUX.state.route.path === '/pos' && $('[data-fkey="sup-who"]') ? null : 'acção comercial executada';
+});
+flow('UXM-02: Esc no supervisor equivale a «Recusar»; o foco volta ao campo de leitura (invocador F4)', () => {
+  openSupervisor();
+  key('Escape', $('[data-fkey="sup-who"]'));
+  if (modalOpen()) return 'diálogo aberto';
+  if (!appText().includes('Operação não autorizada')) return 'sem mensagem de recusa';
+  return doc.activeElement.id === 'scan' ? null : 'foco em ' + (doc.activeElement.dataset.action || doc.activeElement.tagName);
+});
+flow('UXM-02: diálogo aberto por botão devolve o foco ao botão ao cancelar', () => {
+  salePos('a2b');
+  const btn = $('[data-action="line-discount"]');
+  btn.focus();
+  btn.click();
+  if (!modalOpen()) return 'diálogo não abriu';
+  key('Escape');
+  return doc.activeElement === $('[data-action="line-discount"]') ? null : 'foco em ' + (doc.activeElement.id || doc.activeElement.tagName);
+});
+flow('UXM-02: desconto concluído devolve o foco ao campo de leitura (UX-04)', () => {
+  salePos('a2b');
+  SMUX.state.pos.selected = 0;
+  key('F4', $('#scan'));
+  click('[data-option="desconto:agua:5"]');
+  return !modalOpen() && doc.activeElement.id === 'scan' && totalText() === '1 555,40' ? null : `foco ${doc.activeElement.id}, total ${totalText()}`;
+});
+flow('UXM-02: fecho — após autorizar, o foco passa para «Confirmar fecho»', () => {
+  reset();
+  openSession();
+  go('/fecho');
+  click('[data-action="start-closing"]');
+  click('[data-count="falta"]');
+  $('[data-action="closing-supervisor"]').focus();
+  click('[data-action="closing-supervisor"]');
+  if (doc.activeElement !== $('[data-fkey="sup-who"]')) return 'foco inicial';
+  setSelect('[data-fkey="sup-reason"]', 'Erro de contagem confirmado');
+  click('[data-action="authorize"]');
+  return doc.activeElement === $('[data-action="confirm-closing"]') ? null : 'foco em ' + (doc.activeElement.dataset.action || doc.activeElement.tagName);
+});
+
+for (const [k, label] of [
+  ['Enter', 'Enter'],
+  [' ', 'Espaço'],
+]) {
+  flow(`UXM-05: ${label} numa linha de produtos abre a ficha certa, uma só vez; repetição ignorada`, () => {
+    reset();
+    go('/produtos');
+    const row = $$('table.table tbody tr[tabindex]')[1];
+    const sku = [...row.cells].map((c) => c.textContent.trim()).find((t) => /^DEMO-[A-Z0-9-]+$/.test(t));
+    row.focus();
+    const ev = keyEvent(k, row);
+    if (!ev.defaultPrevented) return 'sem preventDefault';
+    if (SMUX.state.route.path !== '/produtos/' + sku) return `rota ${SMUX.state.route.path}, esperada /produtos/${sku}`;
+    go('/produtos');
+    const again = $$('table.table tbody tr[tabindex]')[1];
+    keyEvent(k, again, { repeat: true });
+    return SMUX.state.route.path === '/produtos' ? null : 'repetição automática activou a linha';
+  });
+}
+
+flow('UXM-07: parâmetros mal formados e chaves especiais não lançam excepções', () => {
+  const problems = [];
+  for (const hsh of ['#/painel?preset=__proto__', '#/painel?preset=constructor', '#/painel?preset=toString', '#/painel?preset=%E0%A4%A', '#/empresa?x=%', '#/painel?__proto__=x', '#/__proto__', '#/constructor', '#/toString', '#/hasOwnProperty', '#/pos/__proto__', '#/%']) {
+    try {
+      reset();
+      window.location.hash = hsh;
+      SMUX.onHashChange();
+      if (!$('[data-demo-banner]') || !$('h1')) problems.push(hsh + ': sem faixa ou título');
+      if (/\[object /.test(appText())) problems.push(hsh + ': «[object …]»');
+    } catch (e) {
+      problems.push(hsh + ': ' + e.message);
+    }
+  }
+  if (SMUX.applyPreset('__proto__') !== null || SMUX.applyPreset('constructor') !== null) problems.push('applyPreset aceita chaves herdadas');
+  return problems.length ? problems.join('; ') : null;
+});
+
+flow('UXM-03: cenário no POS começa com o guia recolhido; na retaguarda, aberto', () => {
+  reset();
+  SMUX.startScenario('F-06');
+  if (SMUX.state.scenarioGuideOpen || !$('.scenario-strip') || $('#scenario-steps')) return 'F-06: guia aberto no POS';
+  const toggle = $('[data-action="scenario-guide"]');
+  if (toggle.getAttribute('aria-expanded') !== 'false') return 'aria-expanded';
+  click(toggle);
+  if (!$('#scenario-steps') || $('[data-action="scenario-guide"]').getAttribute('aria-expanded') !== 'true') return 'guia não abre';
+  reset();
+  SMUX.startScenario('F-01');
+  return SMUX.state.scenarioGuideOpen && $('#scenario-steps') ? null : 'F-01: guia fechado na retaguarda';
+});
+flow('UXM-03: um só «Pagar» na venda, fora da área que rola', () => {
+  salePos('a2b');
+  const pays = $$('[data-action="pay"]');
+  if (pays.length !== 1) return `${pays.length} botões «Pagar»`;
+  return pays[0].closest('.pay-bar') && !pays[0].closest('.pos-right-scroll') ? null : '«Pagar» dentro da área que rola';
+});
+
+check('fronteira', 'nenhuma chamada de rede, armazenamento, impressão ou janela durante a execução', trapped.length === 0, trapped.join(', '));
 check('carga', 'sem erros de JavaScript durante a execução', jsErrors.length === 0, jsErrors.join(' | '));
 
 /* ================= Relatório ================= */

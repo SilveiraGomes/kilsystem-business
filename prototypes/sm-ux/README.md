@@ -29,8 +29,11 @@ Recarregar a página repõe tudo: nada fica guardado.
 | Barra lateral | Visão geral, Empresa cliente, Produtos, Balanças, Stock, **Frente de Caixa**, Fecho de caixa, Documentos, Cenários, Guia visual, Sobre e licença |
 | Frente de Caixa | Ecrã inteiro. Campo de leitura sempre com o foco: um leitor que funciona como teclado escreve o código e envia Enter |
 | Códigos de demonstração | `DEMO-EAN-0001` (água), `ETQ-DEMO-00042-00742-K` (etiqueta da banana), `ETQ-DEMO-00042-00742-X` (etiqueta inválida), `DEMO-EAN-0005` (produto inactivo) |
-| Atalhos no POS | F1 pesquisar · F3 ler balança · F4 desconto de linha · F6 desconto de documento · F7 suspender (D2, inactivo) · F9 dividir conta · F10 pagar / confirmar / nova venda · Esc voltar · ↑ ↓ seleccionar linha |
-| Ecrã táctil | Todas as acções têm botão; alvos de 48 px (64 px no Pagar e no campo de leitura) |
+| Atalhos no POS | F1 pesquisar · F3 ler balança · F4 desconto de linha · F6 desconto de documento · F7 suspender (D2, inactivo) · F9 dividir conta · F10 pagar / confirmar / nova venda · Esc cancelar o diálogo ou voltar · ↑ ↓ seleccionar linha (na venda, fora de campos editáveis) |
+| Diálogos | Foco inicial no controlo principal; Tab e Shift+Tab ficam no diálogo; o fundo fica inactivo; Esc cancela e devolve o foco |
+| Listas | Enter ou Espaço numa linha focada abrem o detalhe |
+| Ecrã táctil | Todas as acções têm botão; nenhum alvo do POS abaixo de 44 px; acções de 48 px (64 px no Pagar e no campo de leitura) |
+| Cenários no POS | O guia de passos começa recolhido («Mostrar passos»); o total e «Pagar» ficam sempre visíveis |
 
 Fora das sequências dos cenários, o protótipo **não calcula**: informa que a combinação não tem resultado ilustrativo.
 
@@ -49,8 +52,9 @@ prototypes/sm-ux/
 │   └── app.js              estrutura, atalhos de teclado, foco, arranque
 ├── scripts/
 │   ├── validate.mjs        validação: fronteira, fixtures, legibilidade, navegação e fluxos (jsdom)
+│   ├── browser-check.mjs   ensaio em navegador real: teclado, foco, CSP, dimensões, visibilidade
 │   └── capture-evidence.mjs  capturas com o Edge sem interface
-└── evidence/*.png          evidência visual (35 capturas)
+└── evidence/*.png          evidência visual (40 capturas)
 ```
 
 Sem `package.json`: não é um pacote do workspace, não entra no `pnpm-workspace.yaml` nem no `tsconfig.json`. Não importa nada de `apps/`, `services/` nem `packages/`.
@@ -65,6 +69,17 @@ node prototypes/sm-ux/scripts/validate.mjs
 ```
 
 Usa só o `jsdom` que já é devDependency da raiz. Termina com código 0 quando todas as verificações passam.
+
+O jsdom não mede o layout nem executa o teclado do navegador. Para isso há o ensaio em navegador real (Microsoft Edge e Google Chrome instalados, sem interface):
+
+```powershell
+node prototypes/sm-ux/scripts/browser-check.mjs              # Edge e Chrome
+node prototypes/sm-ux/scripts/browser-check.mjs --browser=edge
+```
+
+Verifica, pelo protocolo DevTools e sem dependências: a CSP por igualdade e com efeito; o teclado real (setas em campos nativos, `preventDefault` das teclas F, linhas com Enter e Espaço); os diálogos (foco inicial, Tab confinado, fundo inerte, Esc, devolução do foco); o total e «Pagar» visíveis a 1280 × 720, 1366 × 768 e 1920 × 1080; alvos ≥ 44 px; rotas hostis; contraste; e os fluxos principais. Cria um perfil temporário `kil-smux-browser-*` em `%TEMP%` e remove-o no fim. As sondas de rede visam só `127.0.0.1:9` e são bloqueadas pela CSP. `EDGE_PATH` e `CHROME_PATH` aceitam outros executáveis. Falta de Edge conta como falha; falta de Chrome é só assinalada.
+
+O `pnpm check` da raiz **não executa** estes dois scripts (só o lint de `prototypes/`). Devem ser executados à parte antes de entregar alterações ao protótipo.
 
 Regenerar a evidência visual (precisa do Microsoft Edge; `EDGE_PATH` aceita outro executável Chromium):
 

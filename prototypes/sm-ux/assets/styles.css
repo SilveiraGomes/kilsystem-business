@@ -68,6 +68,8 @@
   --control-h: 36px;
   --touch-h: 48px;
   --touch-xl: 64px;
+  /* Alvo táctil mínimo de qualquer controlo do POS e da faixa de cenário (WCAG 2.5.5, UXM-06). */
+  --touch-min: 44px;
 }
 
 *,
@@ -696,7 +698,8 @@ a {
 
 .empty-icon {
   font-size: 28px;
-  color: var(--line-strong);
+  /* Elemento gráfico com contraste ≥ 3:1 sobre a superfície e o fundo (WCAG 1.4.11, UXM-08). */
+  color: var(--muted);
 }
 
 /* ---------- Botões ---------- */
@@ -1197,6 +1200,22 @@ a {
   margin-top: var(--space-2);
 }
 
+/* Botões da faixa com alvo táctil mínimo, também na retaguarda (UXM-06). */
+.scenario-strip .btn {
+  min-height: var(--touch-min);
+}
+
+/* No POS a faixa é compacta e os passos rolam por dentro, sem empurrar o «Pagar» (UXM-03). */
+.scenario-strip-pos {
+  padding: var(--space-1) var(--space-5);
+}
+
+.scenario-strip-pos .scenario-steps {
+  max-height: 88px;
+  overflow-y: auto;
+  margin-bottom: var(--space-1);
+}
+
 /* ---------- Guia visual ---------- */
 
 .swatches {
@@ -1285,6 +1304,12 @@ a {
 .shell-pos {
   height: 100vh;
   overflow: hidden;
+  /* Todo o modo POS (cabeçalho, diálogos, fecho) usa controlos de pelo menos 44 px (UXM-06). */
+  --control-h: var(--touch-min);
+}
+
+.shell-pos .btn-sm {
+  min-height: var(--touch-min);
 }
 
 .pos-header {
@@ -1399,6 +1424,55 @@ a {
   flex-direction: column;
   gap: var(--space-3);
   min-height: 0;
+}
+
+/*
+ * Venda: o total (topo) e o «Pagar» (base) nunca saem da janela; os produtos rápidos e as
+ * acções secundárias rolam entre os dois quando a altura não chega (UXM-03).
+ */
+.pos-main-sale {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.pos-right-sale {
+  overflow: hidden;
+}
+
+.pos-right-sale > .totals,
+.pay-bar {
+  flex: none;
+}
+
+/* Encolhe só quando falta altura: em ecrãs altos o «Pagar» fica logo a seguir às acções. */
+.pos-right-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.pay-bar .pay-btn {
+  width: 100%;
+}
+
+/* Ecrãs baixos (768 px ou menos): espaçamento mais justo, sem baixar dos alvos tácteis. */
+@media (max-height: 820px) {
+  .pos-main-sale {
+    padding-top: var(--space-3);
+    padding-bottom: var(--space-3);
+  }
+
+  .pos-right-sale > .totals {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .pos-right-sale .quick-tile {
+    min-height: var(--touch-h);
+    padding-top: var(--space-1);
+    padding-bottom: var(--space-1);
+  }
 }
 
 .scan-bar {
@@ -1900,6 +1974,10 @@ a {
   .pos-main {
     grid-template-columns: 1fr;
     height: auto;
+  }
+
+  .pos-main-sale {
+    grid-template-rows: none;
   }
 
   .shell-pos {

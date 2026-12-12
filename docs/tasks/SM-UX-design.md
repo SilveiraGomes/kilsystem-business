@@ -87,7 +87,7 @@ flowchart LR
 1. **A empresa cliente em primeiro plano.** Logotipo, nome comercial, razão social e NIF fictícios no cabeçalho da retaguarda, do POS e dos documentos. A KIL SYSTEM aparece só em «Sobre e licença» (UX-02).
 2. **O POS concentra a atenção em três zonas:** leitura (campo grande, sempre com o foco), carrinho (linhas de 18 px) e pagamento (total de 44 px e botão «Pagar» laranja). O resto é secundário.
 3. **Operação sem rato.** Cada acção do POS tem atalho de teclado visível no botão; o leitor funciona como teclado; o foco volta ao campo de leitura depois de cada acção (UX-04).
-4. **Também por toque.** Alvos de 48 px, 64 px no campo de leitura e no «Pagar»; produtos rápidos em mosaico.
+4. **Também por toque.** No POS nenhum alvo fica abaixo de 44 px; acções de 48 px, 64 px no campo de leitura e no «Pagar»; produtos rápidos em mosaico (SM-UX-R1, UXM-06).
 5. **Honestidade da demonstração.** Faixa permanente; montantes marcados «ilustrativo»; o que é simulado diz que é simulado; o que é do produto final aparece **visível, tracejado e inactivo**, nunca escondido.
 6. **Sobriedade.** Sem gradientes, brilhos, sombras luminosas, animações nem transições. Fontes do sistema, sem descargas.
 
@@ -118,6 +118,7 @@ Contrastes medidos pela validação (WCAG 2.x, mínimo 4,5:1 para texto; 7:1 exi
 | branco sobre laranja 600 (botão Pagar) | 4,71 |
 | texto da faixa de demonstração | 11,11 |
 | estados (ok, aviso, erro, inactivo, informação) sobre o fundo próprio | 5,70 · 6,24 · 5,75 · 5,48 · 7,39 |
+| símbolo do estado vazio (`--muted`, elemento gráfico, mínimo 3:1) sobre superfície / fundo | 7,03 / 6,49 |
 
 Os logotipos gerados das empresas fictícias (verde-petróleo e ameixa) são da demonstração. Não pertencem à paleta da interface.
 
@@ -140,8 +141,10 @@ Família: `Segoe UI`, `system-ui` (Windows). Algarismos tabulares em toda a inte
 | Contexto | Controlo | Espaçamento |
 | --- | --- | --- |
 | Retaguarda | 36 px | grelha de 4 px; cartões com 16 px; páginas com 24 px |
-| POS | 48 px; 64 px no campo de leitura e no «Pagar» | linhas do carrinho com 12 px |
-| Resoluções verificadas | 1440 × 900 e 1280 × 720 (capturas 12 e 35) | abaixo de 1400 px o cabeçalho do POS passa os equipamentos para uma segunda linha; abaixo de 960 px uma coluna |
+| POS | mínimo 44 px (`--touch-min`) em todos os botões, campos e separadores, incluindo o cabeçalho e a faixa de cenário; 48 px nas acções; 64 px no campo de leitura, no «Pagar» e no «Confirmar» | linhas do carrinho com 12 px; até 820 px de altura, espaçamentos compactos |
+| Faixa de cenário | botões de 44 px, também na retaguarda | no POS o guia de passos começa recolhido; aberto, a lista tem no máximo 88 px e rola |
+| Coluna de pagamento da venda | total no topo; teclas rápidas e acções F1–F9 numa área com rolagem interna; barra fixa com «Pagar» no fundo | o total e «Pagar» ficam sempre na janela |
+| Resoluções verificadas | 1280 × 720, 1366 × 768, 1440 × 900 e 1920 × 1080 (capturas 12 e 35 a 40; ensaio em navegador da [SM-UX-R1](SM-UX-R1.md)) | abaixo de 1400 px o cabeçalho do POS passa os equipamentos para uma segunda linha; abaixo de 960 px uma coluna |
 
 ### 2.5 Componentes
 
@@ -153,9 +156,9 @@ Família: `Segoe UI`, `system-ui` (Windows). Algarismos tabulares em toda a inte
 | Botão | primário (azul), acção principal (laranja), secundário, discreto, perigo; inactivo com explicação em `title` |
 | Atalho | `kbd` dentro do botão |
 | Alerta | informação, sucesso, aviso, erro; mensagens genéricas, sem dados sensíveis (D-154) |
-| Estado vazio | ícone, título, explicação e acção; com `data-empty` para a validação |
+| Estado vazio | ícone (`--muted`, ≥ 3:1), título, explicação e acção; com `data-empty` para a validação |
 | «ilustrativo» | etiqueta junto de cada montante de demonstração |
-| Diálogo | foco no primeiro campo; Esc fecha; clique fora fecha |
+| Diálogo | `role="dialog"`, `aria-modal` e nome pelo título; fundo `inert`; foco inicial no controlo principal (pesquisa, «Quem autoriza»), senão no primeiro; Tab e Shift+Tab confinados; Esc e clique fora equivalem ao botão de cancelar («Fechar», «Cancelar», «Recusar»); ao fechar, o foco volta ao invocador ou ao campo de leitura; leituras e atalhos comerciais ignorados enquanto está aberto (SM-UX-R1, UXM-02) |
 | Plano de pagamento | cartão seleccionável; variante do produto final tracejada e inactiva |
 | Talão térmico | 80 mm; cabeçalho do cliente; linhas, descontos sem valores negativos; resumo por taxa reservado; pagamentos; faixa no início e no fim |
 | Funcionalidade futura | separador ou cartão em itálico/tracejado com distintivo «Produto final — inactivo» |
@@ -172,7 +175,8 @@ Família: `Segoe UI`, `system-ui` (Windows). Algarismos tabulares em toda a inte
 | F7 | suspender (D2, inactivo) |
 | F9 | dividir conta |
 | F10 | pagar; confirmar o pagamento; nova venda |
-| Esc | fechar diálogo; voltar |
-| ↑ / ↓ | seleccionar linha |
+| Esc | cancelar o diálogo; voltar |
+| ↑ / ↓ | seleccionar linha, só na venda e com o foco no campo de leitura ou fora de campos editáveis; em listas, campos e diálogos as setas pertencem ao próprio controlo |
+| Enter / Espaço | numa linha de tabela com acção, abrir o detalhe (SM-UX-R1, UXM-05) |
 
 F5 e F12 não são usados: no navegador recarregam a página ou abrem as ferramentas de programador, e um recarregamento apagaria a demonstração. Na aplicação Electron o mapa pode ser revisto (pendência em [SM-UX §6](SM-UX.md#6-decisões-e-dependências-pendentes)).

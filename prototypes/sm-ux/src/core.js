@@ -83,7 +83,8 @@
       scenario: null,
       scenarioGuideOpen: false,
       login: { operator: 'op-a', step: 'login', error: null },
-      pos: { selected: 0, message: null, modal: null },
+      pos: { selected: 0, message: null, modal: null, modalReturn: null },
+      focusRequest: null,
       payment: { planId: null, done: 0, incerta: false, notice: null, buyer: 'cf' },
       split: { moved: false, queue: null, index: 0 },
       lastDoc: null,
@@ -122,18 +123,38 @@
   SMUX.screens = {};
   SMUX.routes = [];
 
+  /** Descodifica um componente do endereço; com «%» mal formado devolve o texto tal como veio (UXM-07). */
+  function safeDecode(text) {
+    try {
+      return decodeURIComponent(text);
+    } catch {
+      return text;
+    }
+  }
+
   function parseHash(hash) {
     const raw = (hash || '').replace(/^#/, '') || '/painel';
     const [pathPart, queryPart] = raw.split('?');
-    const query = {};
+    // Sem protótipo: «__proto__», «constructor» e afins são só chaves de texto (UXM-07).
+    const query = Object.create(null);
     if (queryPart) {
       for (const pair of queryPart.split('&')) {
         const [k, v] = pair.split('=');
-        if (k) query[decodeURIComponent(k)] = decodeURIComponent(v || '');
+        if (k) query[safeDecode(k)] = safeDecode(v || '');
       }
     }
     const path = pathPart.startsWith('/') ? pathPart : '/' + pathPart;
     return { path, parts: path.split('/').filter(Boolean), query };
+  }
+
+  /** Procura numa tabela de funções só pelas chaves próprias (UXM-07). */
+  function ownFunction(table, key) {
+    return Object.prototype.hasOwnProperty.call(table, key) && typeof table[key] === 'function' ? table[key] : null;
+  }
+
+  /** Rotas do modo de ecrã inteiro do POS (sem barra lateral). */
+  function isPosMode(parts) {
+    return parts[0] === 'pos' || parts[0] === 'fecho';
   }
 
   function navigate(path) {
@@ -193,6 +214,9 @@
         title: o.title,
         'aria-label': o.ariaLabel,
         'data-action': o.action,
+        'data-fkey': o.fkey,
+        'data-modal-cancel': o.cancel ? 'true' : null,
+        'data-autofocus': o.autofocus ? 'true' : null,
         'aria-keyshortcuts': o.keys,
       },
       o.kbd ? h('kbd', null, o.kbd) : null,
@@ -297,9 +321,28 @@
       h(
         'tbody',
         null,
-        rows.map((r) => h('tr', { class: r._class || null, onclick: r._onClick || null, tabindex: r._onClick ? '0' : null }, columns.map((c) => h('td', { class: c.num ? 'num' : null }, r[c.key])))),
+        rows.map((r) => h('tr', rowAttrs(r), columns.map((c) => h('td', { class: c.num ? 'num' : null }, r[c.key])))),
       ),
     );
+  }
+
+  /**
+   * Linha activável: focável, abre com clique, Enter ou Espaço (UXM-05, WCAG 2.1.1).
+   * Só reage à própria linha e ignora a repetição automática da tecla.
+   */
+  function rowAttrs(r) {
+    if (!r._onClick) return { class: r._class || null };
+    return {
+      class: r._class || null,
+      tabindex: '0',
+      onclick: r._onClick,
+      onkeydown: (e) => {
+        if (e.target !== e.currentTarget || e.altKey || e.ctrlKey || e.metaKey) return;
+        if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
+        e.preventDefault();
+        if (!e.repeat) r._onClick();
+      },
+    };
   }
 
   function field(label, control, hint) {
@@ -318,6 +361,8 @@
     activeBranch,
     cartState,
     parseHash,
+    ownFunction,
+    isPosMode,
     navigate,
     onHashChange,
     ui: { badge, status, alertBox, emptyState, button, illustrative, companyLogo, demoBanner, receipt, pageHeader, table, field, documentPhone, rowLR },

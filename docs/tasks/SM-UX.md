@@ -1,6 +1,6 @@
 # SM-UX — Design e protótipo navegável Supermercado/POS (D1)
 
-- Estado: **protótipo isolado entregue para revisão independente SM-UX-M.** Branch `feat/sm-ux-supermarket-demo`, **sem merge**.
+- Estado: **revisto pela SM-UX-M (GO condicionado) e corrigido pela [SM-UX-R1](SM-UX-R1.md) (UXM-01 a UXM-08, [D-287](../decisions.md)); aguarda revisão incremental independente.** Branch `feat/sm-ux-supermarket-demo`, PR #80 em rascunho, **sem merge**. As secções seguintes descrevem a entrega original (`e278296`); as alterações da correcção estão na SM-UX-R1.
 - Mandato: «KIL BUSINESS — SM-UX — Design e protótipo navegável Supermercado/POS — D1», decisão do responsável de 2026-12-11, ao abrigo da [D-286](../decisions.md) (5): GO para a SM-UX isolada, dentro da fronteira de [SM-0-dependencies §3.5](SM-0-dependencies.md#35-fronteira-entre-protótipo-demonstrativo-testes-e-autorização-operacional). Executor: Claude Code.
 - Proibições respeitadas:
   - nenhuma alteração a `apps/desktop`, `services`, `packages/database`, migrações ou outros módulos de produção;
@@ -129,8 +129,8 @@ Nada do que segue é decidido por esta tarefa. As variantes desenhadas são hip�
 | DP-SM0-03 | Formatos e limite do logotipo | PNG e JPEG; SVG recusado; limite ilustrativo de 512 KB | Responsável |
 | UX-P-01 | Mapa de atalhos do POS | F1, F3, F4, F6, F7, F9, F10, Esc; F5 e F12 evitados no navegador | Responsável, depois de ensaio com operadores |
 | UX-P-02 | Área do catálogo: «Stock» ou «Produtos/Catálogo» (SM-0-ui-map §2.3) | entrada própria «Produtos» | Responsável |
-| UX-P-03 | POS em ecrã inteiro ou janela; resolução mínima; ecrã táctil (SM-0-ui-map §5) | ecrã inteiro; desenhado para 1366–1440 px, verificado a 1280 × 720; alvos tácteis de 48/64 px | Responsável, com o equipamento do piloto |
-| UX-P-04 | Manter as 35 capturas PNG (cerca de 3,4 MB) no repositório | mantidas em `prototypes/sm-ux/evidence/` | Responsável |
+| UX-P-03 | POS em ecrã inteiro ou janela; resolução mínima; ecrã táctil (SM-0-ui-map §5) | ecrã inteiro; desenhado para 1366–1440 px, verificado a 1280 × 720; alvos tácteis de 48/64 px. SM-UX-R1: mínimo de 44 px em todo o POS; verificado também a 1366 × 768 e 1920 × 1080 | Responsável, com o equipamento do piloto |
+| UX-P-04 | Manter as 35 capturas PNG (cerca de 3,4 MB) no repositório | mantidas em `prototypes/sm-ux/evidence/`; **decidido pela D-287 (4)**: ficam no repositório, actualizadas, com 5 capturas novas (SM-UX-R1) | Decidido (D-287) |
 | UX-P-05 | Integração do design em `apps/desktop` | **não iniciada**; exige autorização própria | Responsável |
 
 ## 7. Limitações e conformidade com a fronteira §3.5
@@ -167,6 +167,7 @@ Nada do que segue é decidido por esta tarefa. As variantes desenhadas são hip�
   - leitores de ecrã;
   - Chrome e Firefox: só o Microsoft Edge 158 (capturas) e o jsdom 25 foram usados;
   - a confirmação, num navegador real, de que F1, F3 e F10 não disparam a acção do próprio navegador.
+- *Actualização SM-UX-R1:* o ensaio em navegador real (`scripts/browser-check.mjs`, Edge e Chrome sem interface) passou a verificar o teclado, o foco, o `preventDefault` das teclas F, a CSP com efeito e as dimensões renderizadas. Continuam não verificados o equipamento físico, os leitores de ecrã, o Firefox e os aceleradores do navegador com interface ([SM-UX-R1 §6](SM-UX-R1.md#6-limitações-residuais-e-não-executado)).
 
 ## 8. Evidência visual
 
@@ -209,6 +210,8 @@ Capturas de `scripts/capture-evidence.mjs` (Microsoft Edge 158 sem interface, 14
 | 33-guia-visual | componentes vivos | entregável 3 |
 | 34-sobre-licenca | identidade KIL SYSTEM em texto | UI-SYS-01 |
 | 35-pos-venda-1280x720 | POS a 1280 × 720 | UX-P-03 |
+
+As 35 capturas foram regeneradas pela SM-UX-R1 sobre o código corrigido; as versões originais continuam no commit `e278296`. As capturas 36 a 40 (cenários com o guia recolhido e aberto em três resoluções, diálogo do supervisor a 1280 × 720) estão descritas na [SM-UX-R1 §5](SM-UX-R1.md#5-evidência-visual).
 
 ## 9. Validação
 
@@ -273,3 +276,5 @@ Revisão independente **SM-UX-M**, com especial atenção a:
 - qualidade da navegação (capturas e execução local).
 
 A SM-1 e qualquer código comercial de produção continuam sem autorização.
+
+*Actualização:* a SM-UX-M concluiu com GO condicionado (UXM-01 a UXM-13). A correcção [SM-UX-R1](SM-UX-R1.md) ([D-287](../decisions.md)) trata UXM-01 a UXM-08. O gate seguinte é a revisão incremental independente desses oito achados e a decisão expressa do responsável sobre o PR #80.
