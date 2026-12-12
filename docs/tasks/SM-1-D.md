@@ -1,6 +1,6 @@
 # SM-1-D — Formalização das decisões técnicas do Núcleo Comercial
 
-- **Estado:** proposta técnica corrigida pela [SM-1-D-R1](SM-1-D-R1.md) (C-01 a C-06 da revisão SM-1-D-M) e pela [SM-1-D-R2](SM-1-D-R2.md) (SM1DR1M-01 a 08 da revisão incremental SM-1-D-R1-M, branch `docs/sm-1-d-r1-review`, commit `c18f9e8`); **não ratificada**; sem autorização de implementação; aguarda revisão incremental independente da SM-1-D-R2.
+- **Estado:** proposta técnica corrigida pela [SM-1-D-R1](SM-1-D-R1.md) (C-01 a C-06 da revisão SM-1-D-M) e pela [SM-1-D-R2](SM-1-D-R2.md) (SM1DR1M-01 a 08 da revisão incremental SM-1-D-R1-M, branch `docs/sm-1-d-r1-review`, commit `c18f9e8`), com fecho editorial SM-1-D-R2-E (SM1DR2M-01 a 04 da revisão SM-1-D-R2-M, branch `docs/sm-1-d-r2-review`, commit `3e4d31a`; nota de fecho na SM-1-D-R2 §11); **não ratificada**; sem autorização de implementação; aguarda verificação dirigida desses quatro achados.
 - **Base verificada:** `main` `b268b4de3e880cc1686e9c27d12852fff2ab229f`.
 - **Branch de entrega:** `docs/sm-1-domain-decisions` (PR #82, Draft). Revisão independente: branch `docs/sm-1-d-review`, commit `56655ada1c76069d40344b031d2b7eb15eab82cf` (PR #83, Draft), ficheiro `docs/tasks/SM-1-D-M.md` nessa branch.
 - **Âmbito:** DP-SM0-02, DP-SM0-05, parte demonstrativa da DP-SM0-06, parte demonstrativa da DP-SM0-08 e DP-SM0-09.
@@ -45,11 +45,12 @@ Responsabilidades públicas propostas:
 
 **Delimitação proposta da D-019 (sem a reescrever).** A D-019 continua em vigor e o seu texto não é alterado. Diz que «contratos de domínio e interfaces de repositório multiempresa ficam em `packages/shared-types`». Dinheiro, linha e documento comerciais também são contratos de domínio. Colocá-los em `commerce` **restringe, portanto, o âmbito da D-019** e não é uma mera leitura do seu texto.
 
-Esta proposta delimita a D-019 a identidade, tenant, autorização e interfaces de repositório multiempresa. Os contratos de cálculo comercial puro, sem persistência, repositório nem autorização, ficam em `commerce`. Enquanto o responsável não a ratificar, a delimitação **não tem efeito normativo**. A ratificação da DP-SM0-02 exige uma nova entrada em `docs/decisions.md` que:
+Esta proposta delimita a D-019 a identidade, tenant, autorização e interfaces de repositório multiempresa. Os contratos de cálculo comercial puro, sem persistência, repositório nem autorização, ficam em `commerce`. Enquanto o responsável não a ratificar, a delimitação **não tem efeito normativo** e a D-019 continua a aplicar-se com o texto actual. A ratificação exige uma nova entrada em `docs/decisions.md` que:
 
-- cite a D-019;
-- declare expressamente a restrição do seu âmbito;
-- não reescreva a entrada histórica.
+- cite expressamente a **D-010** e a **D-019**;
+- quanto à D-010, declare que a representação em inteiros escalados `bigint` (§3.2, DP-SM0-05) é a concretização proposta da «representação decimal segura», sem alterar nem substituir a D-010;
+- quanto à D-019, declare expressamente a restrição do seu âmbito descrita acima;
+- preserve as duas entradas históricas, sem reescrever nenhuma.
 
 As futuras interfaces de repositório comerciais (SM-4) **não** são decididas aqui. Podem ficar em `shared-types`, conforme a D-019, ou noutro pacote por nova decisão que a referencie; essa escolha fica para a SM-4.
 
@@ -114,15 +115,16 @@ Os valores exactos são classes com campos privados ECMAScript (`#`). O construt
 2. **Símbolo interno de criação**, criado com `Symbol()` (nunca `Symbol.for()`) no módulo do tipo e **nunca exportado**, nem como propriedade da classe ou do protótipo.
 3. **Construtor que recusa** com `invalid-instance` qualquer chamada cujo primeiro argumento não seja esse símbolo.
 4. **Fábricas que validam tudo antes de criar** (tipo `bigint`, gramática, escala, intervalo, unidade, moeda); o construtor só copia valores já validados.
-5. **Verificação `new.target === <Classe>`** no construtor, que recusa com `invalid-instance` subclasses e `Reflect.construct` com outro `newTarget`.
+5. **Verificação `new.target === <Classe>`** no construtor, que recusa com `invalid-instance` subclasses e `Reflect.construct` com outro `newTarget`. É **defesa adicional**: enquanto o símbolo da regra 2 for secreto, nenhum código externo chega a esta verificação, porque a regra 3 recusa antes; a sua remoção isolada é uma mutação equivalente para testes externos (§11, critério 8). Mantém-se para o caso de o símbolo vir a ser exposto por erro.
 6. **Fábricas que constroem explicitamente a classe original** (`new Money(CREATE, …)`), nunca `new this`; uma fábrica herdada por uma subclasse devolve a classe original.
-7. **Verificação de marca privada** (`#campo in valor`) em todas as operações públicas que recebem valores exactos: recusa literais, `Object.create(Classe.prototype)` e clones estruturados com `invalid-instance`.
+7. **Verificação de marca privada** (`#campo in valor`, numa função privada do módulo; ver a protecção da classe, abaixo) em todas as operações públicas que recebem valores exactos: recusa literais, `Object.create(Classe.prototype)` e clones estruturados com `invalid-instance`.
 8. **Instâncias imutáveis:** `Object.freeze(this)` no fim do construtor, só acessores de leitura e nenhum mutador. Um objecto congelado também não pode mudar de protótipo.
 
 Forma de referência (ilustrativa; não é código de produção):
 
 ```ts
 const CREATE: unique symbol = Symbol('commerce.money.create'); // não exportado
+let isMoney: (value: unknown) => value is Money;               // privada do módulo; não exportada
 
 export class Money {
   readonly #currency: CurrencyCode;
@@ -135,14 +137,27 @@ export class Money {
     Object.freeze(this);
   }
 
+  static {
+    isMoney = (value: unknown): value is Money =>
+      typeof value === 'object' && value !== null && #minorUnits in value;
+  }
+
   static fromMinorUnits(minorUnits: bigint, currency: CurrencyCode): Money {
     // valida tipo, moeda, sinal e INT64_MAX antes de criar
     return new Money(CREATE, currency, minorUnits);
   }
 }
+Object.freeze(Money.prototype);
+Object.freeze(Money);
 ```
 
-Esta forma foi provada fora do repositório na SM-1-D-R2 (§5 desse registo): compilada com TypeScript 5.9.3 e executada como JavaScript em Node `v24.22.3`, recusou os nove ataques, incluindo a construção directa e as subclasses, e uma mutação sem a verificação do símbolo voltou a aceitar `new Money(-1n)`.
+Esta forma foi provada fora do repositório na SM-1-D-R2 (§5 desse registo): compilada com TypeScript 5.9.3 e executada como JavaScript em Node `v24.22.3`, recusou os nove ataques, incluindo a construção directa e as subclasses, e uma mutação sem a verificação do símbolo voltou a aceitar `new Money(-1n)`. O bloco `static` e o congelamento da classe foram acrescentados na SM-1-D-R2-E e provados da mesma forma (SM-1-D-R2 §11).
+
+**Protecção da classe e do protótipo (requisito da futura implementação; SM1DR2M-03).** As oito regras protegem as instâncias, mas não a classe: sem mais nada, `Money.fromMinorUnits = () => forjado` ou a redefinição de um acessor no protótipo seriam aceites e enganariam todos os consumidores. Cada tipo exacto cumpre também:
+
+- **`Object.freeze(Classe.prototype)` e `Object.freeze(Classe)`**, executados no módulo logo a seguir à declaração e antes de qualquer exportação ser usada. Atribuir ou acrescentar membros estáticos, redefinir acessores do protótipo ou mudar o protótipo do protótipo lança `TypeError` (os módulos ECMAScript estão em modo estrito);
+- **verificação de marca numa função privada do módulo**, atribuída num bloco `static` da classe (único local, além dos membros da classe, que vê o nome `#campo`) a uma variável do módulo que não é exportada. Nunca é um método estático público, uma propriedade do protótipo nem um membro substituível. Outro módulo de `commerce` que precise dela importa-a de um módulo interno que não consta das exportações públicas do pacote: a ligação importada é só de leitura para quem a importa;
+- **testes negativos de adulteração** (I-09): as tentativas sobre a classe e o protótipo lançam `TypeError`, e a seguir as operações continuam a recusar objectos forjados e a aceitar instâncias legítimas.
 
 Outras regras:
 
@@ -169,7 +184,8 @@ const UNIT_SCALE: Readonly<Record<InputUnit, 0 | 3>> = { UN: 0, KG: 3, L: 3, G: 
 
 // Em todas as classes abaixo, `private constructor()` resume as regras 1 a 8:
 // símbolo de criação não exportado, new.target, fábricas com a classe original,
-// marca privada e Object.freeze.
+// marca privada e Object.freeze; cada classe e o seu protótipo são congelados e a
+// verificação de marca é privada do módulo (protecção da classe, acima).
 
 declare class Money {
   private constructor();
@@ -265,11 +281,14 @@ fraccao  = 1*s ( "0".."9" )        ; s = 0 proíbe a parte decimal
 
 Validação, por esta ordem; a primeira falha determina a razão:
 
+0. **tipo:** `parse` recebe **exclusivamente** um primitivo `string`, verificado com `typeof` antes de qualquer outra operação. `number`, `bigint`, `null`, `undefined`, objectos (incluindo `new String('5')`) e objectos com `toString`, `valueOf` ou `Symbol.toPrimitive` próprios → `invalid-instance`, **antes** da expressão regular, de qualquer conversão implícita e de `BigInt`;
 1. comprimento acima de 64 caracteres → `invalid-decimal`, antes de qualquer outra análise;
 2. forma geral `^(0|[1-9][0-9]*)(\.[0-9]+)?$` falhada → `invalid-decimal`;
 3. mais casas decimais do que `s` → `scale-exceeded`;
 4. **limite estrutural:** valor bruto (parte inteira × 10^s + parte decimal completada com zeros) com mais de 19 algarismos ou acima de `INT64_MAX` → `out-of-range`, sem construir um `bigint` sem limite. É o mesmo para todos os tipos exactos;
 5. **limite funcional do tipo**, só depois do estrutural: quantidade zero → `zero-quantity`; percentagem de desconto acima de `100.0000` (bruto acima de 1 000 000) → `invalid-percentage`.
+
+O passo 0 fecha um ataque concreto: com a expressão regular primeiro, um objecto cujo `toString` devolve `'5'` na primeira leitura e 21 algarismos na segunda passaria a gramática e chegaria a `BigInt` com um valor que nunca foi validado. **Nenhuma fábrica, operação ou mensagem de erro aplica conversões implícitas** (`String()`, *template literals*, concatenação, comparação não estrita, `toString`, `valueOf`, `Symbol.toPrimitive`) a um valor recebido. Os argumentos de moeda e de unidade comparam-se com `===` contra os códigos do catálogo, sem conversão: outro valor dá `currency-mismatch` ou `unit-not-allowed`.
 
 Assim, `out-of-range` significa sempre «não representável em 64 bits» e as razões do passo 5 significam «representável, mas fora do domínio do tipo». `TaxRate` não tem limite funcional no núcleo: `TAX-DEMO-A` aceita qualquer taxa estruturalmente válida, e uma política futura que restrinja taxas define a sua razão com a sua decisão. Uma percentagem negativa não tem forma válida, porque a gramática não admite sinal; é recusada com `invalid-decimal`.
 
@@ -302,6 +321,14 @@ Como `JSON.stringify` não serializa `bigint`, os DTO usam as cadeias canónicas
 - `toDto` emite o texto canónico;
 - `fromDto` é uma fábrica que passa pela mesma gramática, pelos mesmos limites e pelas mesmas razões que `parse`, e devolve a classe opaca original;
 - `PercentageDto` serve `DiscountPercentage` e `TaxRate`, cada uma com o seu limite funcional.
+
+`fromDto` valida o DTO por esta ordem, antes de qualquer criação:
+
+1. o DTO tem de ser um objecto não nulo: `null`, `undefined`, primitivos (incluindo uma cadeia como `'350.00'`) e listas → `invalid-instance`;
+2. lê cada campo previsto **uma única vez** para uma cópia local (como na §4.1); campos adicionais não são lidos;
+3. campo previsto ausente, ou cujo valor não seja um primitivo `string`, → `invalid-instance`, sem conversão implícita;
+4. `currency` diferente de `'AOA'` → `currency-mismatch`; `unit` ou `perUnit` fora do catálogo do tipo → `unit-not-allowed`;
+5. `amount` ou `percent` seguem os passos 1 a 5 de `parse`.
 
 ```ts
 interface MoneyDto { readonly currency: 'AOA'; readonly amount: string }
@@ -387,6 +414,14 @@ O literal `'DEMONSTRATION'` é deliberadamente o único membro de `classificatio
 
 O `tenantId` é obrigatório nos dados empresariais. A futura composição obtém-no do contexto autenticado e não o aceita como autoridade por vir do cliente. A interface pura recebe um identificador já validado para manter os resultados segregáveis e verificar que um documento não mistura tenants. Persistência e autorização não pertencem à SM-1.
 
+**Identificadores e contexto de tenant: autoridade dos contratos existentes.** `commerce` não define formatos próprios para identificadores; usa as funções públicas de `@kil-business/shared-types`:
+
+- **contexto de tenant:** um contexto ausente ou inválido é recusado **antes** de chamar `commerce`, pela futura composição, com `assertTenantContext`/`createTenantContext` e `TenantContextError` (`missing` ou `invalid`), sem novos códigos. O núcleo puro não recebe nem interpreta `TenantContext`;
+- **`tenantId` do documento, de cada linha e de cada `PriceSnapshot`:** como `TenantId` é uma marca só de compilação, a etapa 0 volta a validá-lo com `parseTenantId` (UUID canónico, normalizado em minúsculas). A cópia guarda o valor devolvido, e `tenant-mismatch` compara esses valores normalizados;
+- **`productId`, `priceListId` e `promotionId`:** validados com `parseRequiredText` (texto, não vazio depois de `trim`, até `MAX_TEXT_LENGTH` = 255 caracteres); a cópia guarda o valor devolvido. O formato definitivo dos identificadores de catálogo pertence à fase que criar o catálogo, com decisão própria;
+- **falha:** a `DomainValidationError` dessas funções é traduzida em `CommerceDomainError` com a razão já existente **`invalid-reference`** e o `field` correspondente (`tenantId`, `productId`, `priceListId` ou `promotionId`), sem reproduzir o valor nem a mensagem original. Não se cria nenhum código novo;
+- `priceVersion` ausente, vazio ou que não seja `string` continua a dar `price-version-missing`, a única ausência com razão própria; qualquer outro campo obrigatório ausente, incluindo os identificadores acima, dá `invalid-instance` (§4.5, etapa 0, passo 1). Um identificador presente mas recusado pelas funções acima dá `invalid-reference` (passo 2).
+
 ### 4.4 Documento demonstrativo e portas de política
 
 ```ts
@@ -431,7 +466,7 @@ interface TaxBreakdownPolicy {
 
 interface AllocationPart {
   readonly originalPosition: number; // inteiro seguro >= 0, único no rateio
-  readonly weight: bigint;           // 0..INT64_MAX
+  readonly weight: bigint;           // só bigint; 0..INT64_MAX
 }
 
 interface AllocatedPart extends AllocationPart {
@@ -457,11 +492,13 @@ interface CommercialArithmeticPolicy {
 
 `commerce` exporta também as primitivas puras que `ARIT-DEMO-1` compõe e que outras políticas podem reutilizar: `roundHalfUp(numerador, denominador)`, `allocateLargestRemainder(montante, partes)` e `accumulatedFinalReturn(entrada)`. As primitivas não recebem nem devolvem dados empresariais e por isso não têm `tenantId`; quem as chama com dados de um tenant é responsável pelo escopo.
 
-Regras de `allocate`:
+Regras de `allocate`, por esta ordem, sobre uma cópia das partes lida uma vez:
 
+- `amount` que não seja `Money` legítimo, `parts` que não seja lista, ou parte que não seja objecto com os dois campos → `invalid-instance`;
 - partes vazias → `empty-allocation`;
-- posição que não seja inteiro seguro não negativo → `invalid-position`; posição repetida → `duplicate-position`;
-- peso negativo → `negative-weight`;
+- posição que não seja inteiro seguro não negativo → `invalid-position`;
+- peso que não seja primitivo `bigint` (por exemplo `1`, `'1'` ou `null`) → `invalid-instance`, sem conversão; peso negativo → `negative-weight`; peso acima de `INT64_MAX` → `out-of-range`;
+- posição repetida → `duplicate-position`;
 - montante zero → todas as parcelas a zero, mesmo com pesos todos a zero;
 - montante positivo com soma dos pesos zero → `zero-total-weight`;
 - o resultado segue a ordem de entrada e os valores não dependem dessa ordem.
@@ -481,9 +518,9 @@ Não devolve base nem imposto (§7.4).
 
 **Etapa 0 — cópia e validação.** A operação começa por copiar a entrada para estruturas próprias, lendo cada campo uma vez (§4.1). Valida a cópia por completo antes de calcular, por esta ordem; a primeira violação determina a razão:
 
-1. instâncias e forma: todos os valores exactos vêm das fábricas; um `kind` desconhecido em `Promotion`, `LineDiscount` ou `DocumentDiscount` (por exemplo `{ kind: 'FOO' }` vindo de JavaScript), ou um campo obrigatório ausente, também dá `invalid-instance`. O documento tem pelo menos uma linha (`empty-document`);
-2. referências: cada `PolicyReference` é válida (`invalid-reference`); todas as linhas têm a mesma referência aritmética e a mesma referência de decomposição (`mixed-policy-version`); essa referência comum é igual à da política injectada e à da sua porta de decomposição, e a classificação da taxa é aceite pela política (`policy-mismatch`);
-3. tenant: o `tenantId` de cada linha e de cada `PriceSnapshot` é igual ao do documento (`tenant-mismatch`);
+1. instâncias e forma: todos os valores exactos vêm das fábricas; um `kind` desconhecido em `Promotion`, `LineDiscount` ou `DocumentDiscount` (por exemplo `{ kind: 'FOO' }` vindo de JavaScript), ou um campo obrigatório ausente (salvo `priceVersion`, passo 7), também dá `invalid-instance`. O documento tem pelo menos uma linha (`empty-document`);
+2. referências e identificadores: cada `PolicyReference` é válida; cada `tenantId` é aceite por `parseTenantId`; `productId`, `priceListId` e `promotionId` são aceites por `parseRequiredText` (§4.3); qualquer falha → `invalid-reference`, com o `field` respectivo. Todas as linhas têm a mesma referência aritmética e a mesma referência de decomposição (`mixed-policy-version`); essa referência comum é igual à da política injectada e à da sua porta de decomposição, e a classificação da taxa é aceite pela política (`policy-mismatch`);
+3. tenant: o `tenantId` normalizado de cada linha e de cada `PriceSnapshot` é igual ao do documento (`tenant-mismatch`);
 4. moeda: preços, preços promocionais e descontos em valor estão na moeda do documento (`currency-mismatch`);
 5. posições: inteiros seguros não negativos (`invalid-position`) e distintos (`duplicate-position`);
 6. unidades: `quantity.unit`, `unitSpec.commercialUnit` e `price.unitPrice.perUnit` coincidem, tal como `promotion.unitPrice.perUnit` quando há preço promocional (`unit-mismatch`);
@@ -519,8 +556,12 @@ Condições sem razão própria usam uma das razões acima, sem acrescentar cód
 
 - código de unidade fora do catálogo, ou lista de unidades de entrada vazia ou repetida → `unit-not-allowed`;
 - `kind` desconhecido, campo obrigatório ausente, `number` no lugar de `bigint`, ou objecto não criado pelas fábricas → `invalid-instance`;
+- valor que não seja primitivo `string` em `parse`; DTO nulo, não objecto, incompleto ou com campo que não seja `string` em `fromDto`; peso de rateio ou `K` que não seja `bigint` → `invalid-instance` (§4.2, §4.4);
+- `tenantId` recusado por `parseTenantId`; `productId`, `priceListId` ou `promotionId` recusado por `parseRequiredText` → `invalid-reference` (§4.3);
 - código de moeda diferente de `AOA` → `currency-mismatch`;
-- `K` negativo na devolução → `out-of-range`.
+- `K` negativo na devolução, ou peso de rateio acima de `INT64_MAX` → `out-of-range`.
+
+O contexto de tenant ausente ou inválido não é um erro de `commerce`: é recusado antes, pela composição, com o `TenantContextError` existente (§4.3).
 
 Cada razão tem pelo menos um vector negativo (matriz da §9.4).
 
@@ -725,6 +766,8 @@ A SM-1 pode declarar V-01 a V-12 e V-15 a V-19 aprovados quando as partes puras 
 | I-05 | `Object.create(Money.prototype)` ou `structuredClone` de uma instância, usados numa operação | `invalid-instance` |
 | I-06 | instância legítima criada pela fábrica | aceite; congelada: mudar o protótipo ou escrever num acessor lança `TypeError` |
 | I-07 | fábrica com `-1n`; com `INT64_MAX + 1n`; com `number`; com moeda `USD` | `negative-amount`; `out-of-range`; `invalid-instance`; `currency-mismatch` |
+| I-08 | `parse` de `Money`, `UnitPrice`, quantidades, `DiscountPercentage` e `TaxRate` com `5`, `5n`, `null`, `undefined`, `new String('5')` e um objecto cujo `toString` devolve `'5'` e depois 21 algarismos | `invalid-instance`; o contador de chamadas a `toString`/`valueOf` fica a zero |
+| I-09 | adulteração: reatribuir `Money.fromMinorUnits`; acrescentar um membro estático; redefinir um acessor de `Money.prototype`; `Object.setPrototypeOf(Money.prototype, …)`; procurar uma verificação de marca pública na classe, no protótipo ou nas exportações | cada escrita lança `TypeError`; não existe verificação de marca pública; depois das tentativas, objectos forjados continuam recusados com `invalid-instance` e instâncias legítimas aceites |
 | PCT-01 | `DiscountPercentage.parse('0')` | aceite; canónico `0.0000` |
 | PCT-02 | `'100'` e `'100.0000'` | aceites; canónico `100.0000` |
 | PCT-03 | `'100.0001'` e `'922337203685477.5807'` | `invalid-percentage` |
@@ -737,10 +780,14 @@ A SM-1 pode declarar V-01 a V-12 e V-15 a V-19 aprovados quando as partes puras 
 | E-05 | unidade `'KGS'`; `ProductUnitSpec` com lista de entrada vazia ou `['G', 'G']` | `unit-not-allowed` |
 | E-06 | `CommercialQuantity.parse('0', 'UN')` e `fromScaled(0n, 'KG')` | `zero-quantity` |
 | E-07 | `Money`, `UnitPrice` ou DTO com moeda `USD` | `currency-mismatch` |
+| E-08 | `productId`, `priceListId` ou `promotionId` igual a `''`, `'   '`, com 256 caracteres não brancos ou que não seja `string` | `invalid-reference`, com o `field` respectivo e sem o valor na mensagem |
 | A-02 | `allocate` com um peso `-1n` | `negative-weight` |
+| A-03 | `allocate` com um peso `1`, `'1'` ou `null`; com um peso `INT64_MAX + 1n`; com um peso `INT64_MAX` | `invalid-instance`; `out-of-range`; aceite, com conservação exacta |
 | D-04 | desconto de linha em valor acima do resultado do passo 2 | `discount-exceeds-total` |
 | R-03 | devolução com `K = -1n` | `out-of-range` |
+| R-04 | devolução com `K = 1` (`number`), `'1'` ou ausente | `invalid-instance` |
 | DTO-01 | `toDto`/`fromDto` de `Money`, `UnitPrice`, `CommercialQuantity`, `InputQuantity`, `DiscountPercentage` e `TaxRate`, nos máximos e nos zeros admitidos; `fromDto` com texto inválido | ida e volta com igualdade exacta do inteiro bruto e classe original; o texto inválido dá as mesmas razões que `parse` |
+| DTO-02 | `fromDto(null)`, `fromDto(undefined)`, `fromDto('350.00')`, `fromDto([])`; `{ currency: 'AOA' }` sem `amount`; `amount` igual a `350`, `350n` ou objecto com `toString`; `CommercialQuantity.fromDto({ unit: 'KGS', amount: '1' })` | `invalid-instance`, sem chamar `toString`; o último dá `unit-not-allowed` |
 | MR-01 | 0,02 por três pesos iguais | 0,01 + 0,01 + 0,00; dois empates resolvidos pelas posições 0 e 1 |
 | A-01 | `allocate(0, pesos [0, 0])`; `allocate(1, pesos [0, 0])`; partes vazias | `[0, 0]`; `zero-total-weight`; `empty-allocation` |
 | POS-01 | posição `-1`, `1.5`, `NaN` ou acima de `Number.MAX_SAFE_INTEGER` | `invalid-position` |
@@ -751,6 +798,7 @@ A SM-1 pode declarar V-01 a V-12 e V-15 a V-19 aprovados quando as partes puras 
 | D-03 | porta de decomposição dublê que devolve `base + imposto ≠ final` | `tax-breakdown-inconsistent` |
 | T-01 | linha ou `PriceSnapshot` com `tenantId` diferente do documento | `tenant-mismatch` (isolamento negativo) |
 | T-02 | todas as linhas e preços do mesmo tenant | aceite; o resultado leva o `tenantId` do documento (isolamento positivo) |
+| T-03 | `tenantId` do documento, de uma linha ou de um `PriceSnapshot` igual a `''`, `'abc'`, UUID nulo ou `number`; o mesmo UUID em maiúsculas numa linha e em minúsculas no documento | `invalid-reference` com `field` `tenantId`, sem o valor na mensagem; o segundo caso é aceite, porque `parseTenantId` normaliza antes da comparação |
 | P-01 | depois de calcular: alterar os objectos do chamador (`price.priceVersion`, `lineDiscount.kind`, substituir `price`); tentar escrever no resultado; *getter* que devolve valores diferentes a cada leitura | o resultado não muda; escrever no resultado lança `TypeError`; os objectos do chamador continuam dele e não ficam congelados; o *getter* é lido uma vez e a validação e o cálculo vêem o mesmo valor |
 | P-02 | linhas com versões diferentes da política aritmética ou da decomposição no mesmo documento | `mixed-policy-version` |
 | P-03 | referência comum das linhas diferente da política injectada | `policy-mismatch` |
@@ -774,14 +822,14 @@ Cada razão da §4.6 tem pelo menos um vector negativo:
 | --- | --- |
 | `invalid-decimal` | N-03, PCT-04, PCT-05 |
 | `scale-exceeded` | N-03, U-02, PCT-05 |
-| `out-of-range` | N-01, N-03, I-07, PCT-05, R-03 |
+| `out-of-range` | N-01, N-03, I-07, PCT-05, R-03, A-03 |
 | `arithmetic-overflow` | N-02 |
 | `negative-amount` | I-07 |
 | `zero-quantity` | E-06 |
 | `invalid-percentage` | PCT-03 |
-| `invalid-reference` | E-01 |
-| `invalid-instance` | I-01 a I-05, I-07, U-04, E-04 |
-| `unit-not-allowed` | U-03, E-05 |
+| `invalid-reference` | E-01, E-08, T-03 |
+| `invalid-instance` | I-01 a I-05, I-07 a I-09, U-04, E-04, A-03, R-04, DTO-02 |
+| `unit-not-allowed` | U-03, E-05, DTO-02 |
 | `unit-mismatch` | U-05 |
 | `ambiguous-conversion` | U-03 |
 | `currency-mismatch` | I-07, E-07 |
@@ -800,6 +848,8 @@ Cada razão da §4.6 tem pelo menos um vector negativo:
 | `return-quantity-exceeded` | R-01 |
 | `return-amount-inconsistent` | R-02 |
 
+A matriz não acrescenta razões: os casos fechados na SM-1-D-R2-E (tipo em `parse` e `fromDto`, peso e `K` que não sejam `bigint`, peso acima de `INT64_MAX`, identificadores vazios e `tenantId` inválido) usam `invalid-instance`, `out-of-range` e `invalid-reference`, que já existiam. I-09 cobre a protecção da classe e do protótipo: a falha esperada é o `TypeError` da linguagem, não uma razão de `CommerceDomainError`.
+
 **Exclusão justificada.** A verificação de moeda na etapa 0.4 de `calculateDocument` não é alcançável enquanto `AOA` for a única moeda: nenhum valor noutra moeda pode ser criado. Fica como defesa para quando houver mais moedas, e a razão `currency-mismatch` é testada nas fábricas (I-07, E-07).
 
 ## 10. Riscos e mitigação
@@ -810,6 +860,8 @@ Cada razão da §4.6 tem pelo menos um vector negativo:
 | *Overflow* ao multiplicar preço, quantidade ou taxa | operandos limitados, intermédios exactos e verificação ao materializar cada resultado público |
 | `bigint` não serializável em JSON | DTO decimal canónico em texto; proibição de números JSON no núcleo |
 | Instâncias inválidas que contornem as fábricas, incluindo `new` directo e subclasses em JavaScript | símbolo de criação não exportado, `new.target`, fábricas com a classe original, marca privada e congelamento (§4.1); I-01 a I-07 |
+| Classe ou protótipo adulterados (fábrica, acessor ou verificação de marca substituídos) | classe e protótipo congelados; verificação de marca privada do módulo (§4.1); I-09 |
+| Conversão implícita ou `toString` instável em `parse`/`fromDto`, ou tipos errados em pesos, `K` e identificadores | `typeof` antes da gramática; nenhuma conversão implícita (§4.2); identificadores pelas funções de `shared-types` (§4.3); I-08, DTO-02, A-03, R-04, E-08, T-03 |
 | Objectos do chamador alterados depois do cálculo, ou *getters* instáveis | cópia prévia, validação e cálculo sobre a cópia, resultado congelado em profundidade; P-01 |
 | Razão de erro ambígua ou sem teste | ordem estrutural/funcional fixa (§4.2); matriz razão → vector (§9.4) |
 | Unidade incompatível multiplicada pelo preço | `CommercialUnit` sem `G`; preço com `perUnit`; escala derivada da unidade; `unit-mismatch`; U-04 e U-05 |
@@ -832,12 +884,15 @@ A futura SM-1 só fica pronta para revisão quando cumprir todos os pontos segui
 
 1. as DP-SM0-02, 05, 06 (parte demonstrativa), 08 (parte demonstrativa) e 09 estão ratificadas numa nova entrada de `docs/decisions.md`, e existe autorização expressa para implementar a SM-1;
 2. existe `commerce` (SM-1a) e, quando o mandato incluir a SM-1b, `retail-supermarket`, com as responsabilidades e a direcção de dependências da §5, verificadas pelo teste arquitectural; `fiscal` não é alterado;
-3. TypeScript `strict`, sem `any`, coerções inseguras ou `number` nas APIs exactas; tipos exactos opacos com as oito regras da §4.1 (símbolo de criação não exportado, `new.target`, fábricas com a classe original, marca privada, congelamento); I-01 a I-07 passam em JavaScript compilado, não só na compilação; nenhuma dependência nova, salvo nova decisão fundamentada;
+3. TypeScript `strict`, sem `any`, coerções inseguras ou `number` nas APIs exactas; tipos exactos opacos com as oito regras da §4.1 (símbolo de criação não exportado, `new.target`, fábricas com a classe original, marca privada, congelamento) e com a protecção da classe e do protótipo (classe e protótipo congelados, verificação de marca privada do módulo); I-01 a I-09 passam em JavaScript compilado, não só na compilação; nenhuma dependência nova, salvo nova decisão fundamentada;
 4. preço, unidade do preço, políticas, tenant e posição original ficam fixados nos resultados de linha como cópias próprias congeladas (P-01); dados empresariais não existem sem `tenantId` validado;
 5. os passos 1 a 6 são executados pela operação de documento em etapas, com o rateio antes do resultado tributário e sem arredondamentos implícitos;
 6. V-01 a V-12 e V-15 a V-19 passam no âmbito puro definido na §9.1. Há três restrições: V-12 só cobre o montante final; V-01 e V-08 só cobrem a parte aritmética na SM-1a; a fusão efectiva só se declara validada na SM-1b. V-13 e V-14 permanecem explicitamente pendentes da SM-3;
 7. todos os vectores da §9.2 passam, além dos testes de propriedade da §9.3, e **cada razão da §4.6 tem pelo menos um teste negativo** conforme a matriz da §9.4;
-8. mutações dirigidas distinguem *half-up* de *half-even*, maior parte fraccionária de maior quota truncada (por V-04 e V-16), imposto por linha de imposto no total, rateio antes e depois do imposto, e `bigint` de `number`. Uma mutação que remova a verificação do símbolo de criação ou de `new.target` tem de ser detectada por I-02 ou I-04;
+8. mutações dirigidas distinguem *half-up* de *half-even*, maior parte fraccionária de maior quota truncada (por V-04 e V-16), imposto por linha de imposto no total, rateio antes e depois do imposto, e `bigint` de `number`. Quanto à protecção das instâncias:
+   - é **obrigatório** detectar a mutação que remova a verificação do símbolo de criação (por I-02 ou I-03);
+   - a remoção **isolada** da verificação de `new.target` é uma **mutação equivalente** nos testes externos enquanto o símbolo permanecer secreto: a verificação do símbolo recusa antes a subclasse e o `Reflect.construct`, por isso I-04 passa com ou sem ela;
+   - `new.target` mantém-se como defesa adicional (§4.1, regra 5), e não se exige a detecção de mutações equivalentes;
 9. nenhuma tabela, migração, persistência, *endpoint*, regra de autorização, integração de equipamento, regra fiscal real ou alteração a `apps/desktop` é incluída;
 10. `git diff --check` e `pnpm.cmd check` são executados com Node da `.node-version`; falhas e repetições são registadas, sem declarar aprovado o que não correu;
 11. a branch é publicada, revista por agente independente e só é integrada depois do GO expresso do responsável.
@@ -846,8 +901,8 @@ A futura SM-1 só fica pronta para revisão quando cumprir todos os pontos segui
 
 Esta tarefa recomenda, mas não aprova:
 
-- **DP-SM0-02:** `commerce` com contratos, aritmética e `ARIT-DEMO-1`; `retail-supermarket` com regras sectoriais; `shared-types` com identidade e isolamento; `fiscal` sem alteração; grafo e verificação mecânica. A ratificação inclui a **restrição expressa do âmbito da D-019** (§3.1), numa nova entrada que a cite, sem reescrever a entrada histórica;
-- **DP-SM0-05:** cêntimos, `bigint`, escalas, intervalo `int64`, tipos opacos com as oito regras da §4.1, gramática, ordem de validação estrutural e funcional, texto canónico, DTO em texto com `toDto`/`fromDto`, erros e `safeIntegers` por *statement* na persistência futura;
+- **DP-SM0-02:** `commerce` com contratos, aritmética e `ARIT-DEMO-1`; `retail-supermarket` com regras sectoriais; `shared-types` com identidade e isolamento; `fiscal` sem alteração; grafo e verificação mecânica. A ratificação inclui a **restrição expressa do âmbito da D-019** (§3.1), numa nova entrada que cite expressamente a **D-010** e a **D-019** e preserve as duas entradas históricas. A delimitação da D-019 só tem efeito normativo depois dessa ratificação pelo responsável;
+- **DP-SM0-05:** concretização da **D-010** (representação decimal segura) por cêntimos, `bigint`, escalas, intervalo `int64`, tipos opacos com as oito regras e a protecção da classe da §4.1, gramática com verificação de tipo prévia, ordem de validação estrutural e funcional, texto canónico, DTO em texto com `toDto`/`fromDto`, erros e `safeIntegers` por *statement* na persistência futura;
 - **DP-SM0-06 demonstrativa:** `ARIT-DEMO-1` versão 1, ordem, operação de documento em etapas sobre cópias congeladas, *half-up*, maior fracção, desempate por posição validada e devolução acumulada só do montante final;
 - **DP-SM0-08 demonstrativa:** preço com IVA incluído, instantâneo na linha com unidade do preço, variante A (`TAX-DEMO-A`) e resumo por soma;
 - **DP-SM0-09:** catálogo e precisões; `UN`, `KG` e `L` como unidades comerciais; `G` só de entrada, com conversão exacta para `KG`; conversões de embalagem fora da primeira implementação, sem saírem do produto planeado.
@@ -866,9 +921,9 @@ Continuam fora destas cinco ratificações:
 
 ### 13.1 Ficheiros no âmbito
 
-- `docs/tasks/SM-1-D.md`: esta proposta, corrigida pela SM-1-D-R1 e pela SM-1-D-R2;
+- `docs/tasks/SM-1-D.md`: esta proposta, corrigida pela SM-1-D-R1 e pela SM-1-D-R2, com o fecho editorial SM-1-D-R2-E;
 - `docs/tasks/SM-1-D-R1.md`: matriz de correcções C-01 a C-06 e validação da correcção;
-- `docs/tasks/SM-1-D-R2.md`: matriz dos achados SM1DR1M-01 a 08, provas e validação da segunda correcção;
+- `docs/tasks/SM-1-D-R2.md`: matriz dos achados SM1DR1M-01 a 08, provas e validação da segunda correcção; nota de fecho da SM-1-D-R2-E (§11);
 - `docs/tasks/SM-0.md`: correcção textual de «maior parte truncada» (commit `623c286`) e, na SM-1-D-R1, delimitação da devolução ao montante final;
 - `docs/tasks/SM-0-flows.md` e `docs/tasks/SM-0-decisions.md`: na SM-1-D-R1, F-17 (C-06) e delimitação da devolução (C-05);
 - `docs/project-status.md`: registo conciso da preparação, da correcção e do estado não ratificado.
@@ -877,7 +932,7 @@ Continuam fora destas cinco ratificações:
 
 ### 13.2 Validação desta entrega
 
-Executada em 2026-12-12, na branch `docs/sm-1-domain-decisions` (proposta inicial, commit `623c286`). As validações das correcções estão na [SM-1-D-R1](SM-1-D-R1.md) e na [SM-1-D-R2](SM-1-D-R2.md).
+Executada em 2026-12-12, na branch `docs/sm-1-domain-decisions` (proposta inicial, commit `623c286`). As validações das correcções estão na [SM-1-D-R1](SM-1-D-R1.md) e na [SM-1-D-R2](SM-1-D-R2.md), incluindo a nota de fecho da SM-1-D-R2-E (§11 desse registo).
 
 | Verificação | Resultado |
 | --- | --- |
@@ -895,17 +950,19 @@ Executada em 2026-12-12, na branch `docs/sm-1-domain-decisions` (proposta inicia
 ### 13.3 Descrição preparada para o pedido de integração
 
 ```text
-docs: preparar decisões técnicas do núcleo comercial (SM-1-D, R1, R2)
+docs: preparar decisões técnicas do núcleo comercial (SM-1-D, R1, R2, R2-E)
 
 Formaliza para ratificação as recomendações das DP-SM0-02, 05, 06
 (parte demonstrativa), 08 (parte demonstrativa) e 09:
 - commerce com contratos, aritmética exacta e ARIT-DEMO-1; retail-supermarket
   com regras sectoriais; fiscal sem alteração; restrição proposta do âmbito
-  da D-019, a ratificar numa entrada que a cite;
+  da D-019, a ratificar numa entrada que cite a D-010 e a D-019;
 - tipos opacos protegidos também em JavaScript (símbolo de criação não
   exportado, new.target, fábricas com a classe original, marca privada,
-  congelamento); gramática, ordem de validação estrutural e funcional,
-  limites, DTO em texto com toDto/fromDto e erros;
+  congelamento das instâncias, da classe e do protótipo); gramática com
+  verificação de tipo prévia, ordem de validação estrutural e funcional,
+  limites, DTO em texto com toDto/fromDto e erros; identificadores e
+  tenantId validados pelas funções de shared-types;
 - documento demonstrativo calculado em etapas sobre cópias congeladas, com
   promoções, descontos de linha e de documento por valor, tenant, moeda,
   posições e versões de política validados;
@@ -915,12 +972,13 @@ Formaliza para ratificação as recomendações das DP-SM0-02, 05, 06
   vectores complementares e matriz razão de erro -> vector negativo.
 
 A SM-1-D-R1 corrige C-01 a C-06 da revisão SM-1-D-M; a SM-1-D-R2 corrige
-SM1DR1M-01 a 08 da revisão SM-1-D-R1-M. Pendência registada: SM1-PEND-01
+SM1DR1M-01 a 08 da revisão SM-1-D-R1-M; a SM-1-D-R2-E fecha SM1DR2M-01 a 04
+da revisão SM-1-D-R2-M. Pendência registada: SM1-PEND-01
 (desconto de documento percentual, SM-RQ-PRD-11). Actualiza na SM-0 o maior
 resto (F-17) e a delimitação da devolução. Não ratifica decisões, não
 autoriza a SM-1 e não inclui código, testes de implementação, dependências,
 persistência, endpoints ou alterações ao desktop.
 
-Gate seguinte: revisão incremental independente da SM-1-D-R2 e ratificação
+Gate seguinte: verificação dirigida de SM1DR2M-01 a 04 e ratificação
 expressa do responsável. Sem merge automático.
 ```

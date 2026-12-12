@@ -1,5 +1,12 @@
 # Estado do projecto
 
+**SM-1-D-R2-E — fecho editorial antes da ratificação (2026-12-12), documental.** Fecha os achados da revisão SM-1-D-R2-M (branch `docs/sm-1-d-r2-review`, `3e4d31a`, GO condicionado) na branch `docs/sm-1-domain-decisions` (PR #82 Draft), por *fast-forward* sobre `a7de4cb`. Registo: [SM-1-D-R2](tasks/SM-1-D-R2.md) §11.
+- **SM1DR2M-01 (Baixo):** critério 8 reescrito; é obrigatório detectar a remoção da verificação do símbolo, e a remoção isolada de `new.target` é mutação equivalente (defesa adicional).
+- **SM1DR2M-02 (Baixo):** `parse` só aceita `string` (verificado antes da gramática e de `BigInt`); `fromDto` recusa DTO nulo, incompleto ou com tipos errados; peso de rateio só `bigint` até `INT64_MAX`; `tenantId` e identificadores validados pelas funções de `shared-types` (`invalid-reference`); vectores I-08, DTO-02, A-03, E-08, T-03 e R-04; continuam 27 razões.
+- **SM1DR2M-03/04 (Informativos):** classe e protótipo congelados e verificação de marca privada do módulo (I-09), como requisito da implementação; ratificação a citar a D-010 e a D-019.
+- **Validação:** Node `v24.22.3`; provas dirigidas com 19 verificações e 0 falhas; V-01 a V-19 idênticos; `git diff --check` com saída 0; `pnpm.cmd check` aprovado à primeira (2 177 + 2 esperadas, 13 *builds*); 39 eventos de limpeza, caminhos citados ausentes.
+- **Estado:** cinco DP **não ratificadas**; `docs/decisions.md` inalterado; SM-1 em NO-GO. Passo seguinte: só verificação dirigida de SM1DR2M-01 a 04.
+
 **SM-1-D-R2 — fecho das pendências contratuais da SM-1-D (2026-12-12), documental.** Corrige SM1DR1M-01 a 08 da revisão incremental SM-1-D-R1-M (branch `docs/sm-1-d-r1-review`, `c18f9e8`) na branch `docs/sm-1-domain-decisions` (PR #82 Draft), por *fast-forward* sobre `3ae8b70`. Registo: [SM-1-D-R2](tasks/SM-1-D-R2.md).
 - **Instâncias opacas (01, Médio):** os tipos exactos passam a ter oito regras conjuntas: símbolo de criação não exportado, `new.target`, fábricas com a classe original, marca privada e congelamento. Uma prova temporária, compilada com TypeScript 5.9.3 e executada em JavaScript, recusou a construção directa, as subclasses e as falsificações (0 falhas); a mutação sem símbolo voltou a aceitar `new Money(-1n)`.
 - **Percentagens (02):** o limite estrutural `INT64_MAX` dá `out-of-range` e o funcional de 100 % dá `invalid-percentage` (`100.0001` → `invalid-percentage`).

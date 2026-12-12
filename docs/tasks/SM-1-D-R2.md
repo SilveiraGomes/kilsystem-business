@@ -1,6 +1,6 @@
 # SM-1-D-R2 — Fecho das pendências contratuais da SM-1-D
 
-- **Estado:** correcção documental concluída e publicada na branch da proposta; **aguarda revisão incremental independente** limitada a SM1DR1M-01 a 08. As cinco DP (DP-SM0-02, 05, 06 parte demonstrativa, 08 parte demonstrativa e 09) continuam **propostas e não ratificadas**. Sem autorização de implementação.
+- **Estado:** correcção documental concluída e publicada na branch da proposta; **aguarda revisão incremental independente** limitada a SM1DR1M-01 a 08. As cinco DP (DP-SM0-02, 05, 06 parte demonstrativa, 08 parte demonstrativa e 09) continuam **propostas e não ratificadas**. Sem autorização de implementação. A revisão SM-1-D-R2-M concluiu com GO condicionado; o fecho editorial dos seus achados está na §11.
 - **Executor:** Claude Code. **Revisor posterior:** `kil-independent-reviewer`.
 - **Branch corrigida:** `docs/sm-1-domain-decisions` (PR #82, Draft), a partir de `3ae8b70c2f88fe46b4198265f64f347add5a60ae`; publicação por *fast-forward*, sem merge.
 - **Revisão que origina a correcção:** SM-1-D-R1-M, branch `docs/sm-1-d-r1-review`, commit `c18f9e8b9f38029ef2a5a5214eb336c043b3bb74`, ficheiro `docs/tasks/SM-1-D-R1-M.md` nessa branch. Branch e relatório preservados sem alteração.
@@ -183,3 +183,42 @@ Validação esperada do revisor: oráculos e protótipo próprios, `git diff --c
 - **Worktree:** `C:/KIL-WT/sm-1-d-r2`, com `node_modules`, que o Git ignora.
 
 Nada foi eliminado.
+
+## 11. Nota de fecho — SM-1-D-R2-E
+
+Fecho editorial antes da ratificação, executado em 2026-12-12 por Claude Code, a partir de `a7de4cb` na branch `docs/sm-1-domain-decisions`. Origem: revisão SM-1-D-R2-M (branch `docs/sm-1-d-r2-review`, commit `3e4d31a`, ficheiro `docs/tasks/SM-1-D-R2-M.md` nessa branch, preservado sem alteração), com veredicto GO condicionado, SM1DR1M-01 a 08 fechados e quatro achados novos. Só documentação; sem reformulação arquitectural, sem alteração a `docs/decisions.md`.
+
+### 11.1 Achados e correcção
+
+| Achado | Gravidade | Correcção na [SM-1-D](SM-1-D.md) |
+| --- | --- | --- |
+| SM1DR2M-01 | Baixo | Critério 8 da §11 reescrito: é obrigatório detectar a remoção da verificação do símbolo de criação (I-02 ou I-03); a remoção isolada de `new.target` é mutação equivalente nos testes externos enquanto o símbolo for secreto; `new.target` fica como defesa adicional (§4.1, regra 5); não se exige detectar mutações equivalentes |
+| SM1DR2M-02 | Baixo | §4.2: passo 0 de tipo em `parse` (só primitivo `string`, por `typeof`, antes da expressão regular, de conversões e de `BigInt`), proibição de conversões implícitas e ordem de validação de `fromDto`. §4.4: `weight` só `bigint` (`invalid-instance`; acima de `INT64_MAX` → `out-of-range`). §4.3 e §4.5: `tenantId` validado por `parseTenantId` e `productId`/`priceListId`/`promotionId` por `parseRequiredText`, de `shared-types`, com falha → `invalid-reference`; contexto de tenant ausente ou inválido recusado antes, pela composição, com o `TenantContextError` existente. Vectores novos I-08, DTO-02, A-03, E-08, T-03 e R-04 (`K` que não seja `bigint`); matriz da §9.4 actualizada **sem razões novas** (continuam 27) |
+| SM1DR2M-03 | Informativo | §4.1: requisito da futura implementação — `Object.freeze(Classe.prototype)` e `Object.freeze(Classe)`, verificação de marca numa função privada do módulo (bloco `static`), nunca pública nem substituível; vector de adulteração I-09; critério 3 e risco correspondente actualizados |
+| SM1DR2M-04 | Informativo | §3.1 e §12: a entrada de ratificação cita expressamente a D-010 e a D-019 e preserva ambas; a delimitação da D-019 só tem efeito normativo depois da ratificação |
+
+### 11.2 Provas dirigidas
+
+Fora do repositório, em `C:\Users\silve\AppData\Local\Temp\claude\s\941352921947\scratchpad\sm-1-d-r2-e-oracles` (`brand.mjs`, `brand-ts.mts`, `run-e.mjs`, `run-e.log`), com Node `v24.22.3`:
+
+- `run-e.mjs`: 19 verificações, 0 falhas. Um `parse` com a expressão regular primeiro aceitou o objecto de `toString` instável e devolveu 21 algarismos (2 chamadas a `toString`); com `typeof` primeiro, recusou-o e as outras cinco entradas que não são `string` com `invalid-instance`, com 0 chamadas. Com a classe e o protótipo congelados, a reatribuição da fábrica, o membro estático novo, a redefinição do acessor, `Object.setPrototypeOf` sobre o protótipo e a reatribuição de uma exportação lançaram `TypeError`; a classe não expõe verificação de marca; depois disso, literal forjado, `Object.create(Money.prototype)` e primitivo continuaram recusados e a soma legítima deu 5. Controlo: numa classe não congelada, a mesma reatribuição foi aceite;
+- `brand-ts.mts`: a forma de referência da §4.1, com o bloco `static`, compila com TypeScript `5.9.3` em `--strict` (saída 0).
+
+### 11.3 Validação
+
+| Verificação | Resultado |
+| --- | --- |
+| Runtime | Node `v24.22.3`, activado só no processo |
+| V-01 a V-19 | as 19 linhas da §9.1 são idênticas às de `a7de4cb`; todas as linhas de vectores complementares anteriores estão inalteradas; só se acrescentaram I-08, I-09, E-08, A-03, R-04, DTO-02 e T-03 |
+| Oráculo aritmético da SM-1-D-R1 | reexecutado, saída 0, mesmos resultados |
+| Matriz §9.4 | 27 razões, cada uma com pelo menos um vector negativo |
+| `git diff --check` | saída 0 |
+| `pnpm.cmd check` | **saída 0 na primeira execução**: 38 ficheiros de teste; 2 177 aprovados e 2 *expected fail* (2 179); 13 `Done` de *build*; 119 s. Sem repetições |
+| Eventos PD-65 (`[kil-test-cleanup]`) | 39 (33 `retry`, 6 `gave-up` em 5 caminhos lógicos); 9 directórios `kil-business-infra-*` citados, **todos verificados ausentes**. Registo `check.log` na pasta acima, gravado por `cmd` |
+| `docs/decisions.md` | sem alterações |
+
+Limites e configurações de teste inalterados. **Não executado:** implementação, testes de implementação e merge.
+
+### 11.4 Estado e passo seguinte
+
+As cinco DP continuam **propostas e não ratificadas**; a SM-1 continua em **NO-GO** até ratificação e autorização próprias. O passo seguinte é só uma **verificação dirigida** de SM1DR2M-01 a 04 (dois Baixos e dois Informativos), sem repetir oráculos nem revisões já validados. Nada foi eliminado; a worktree `C:/KIL-WT/sm-1-d-r2` mantém-se.
