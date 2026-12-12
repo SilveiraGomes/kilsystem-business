@@ -78,7 +78,7 @@ Adiadas sem bloquear D1 nem D2: DP-SM0-22 (crédito) e DP-SM0-30 (só SM-7). DP-
     - *half-up* nos passos sem fonte;
     - o maior resto com desempate por posição;
     - a fusão de linhas `UN` iguais;
-    - a devolução parcial por arredondamento do acumulado;
+    - a devolução parcial por arredondamento do acumulado do montante final (a reconciliação de base e imposto fica para a SM-3; SM-1-D-R1, C-05);
     - a variante A de extracção do imposto.
 
     É injectada, versionada e registada nos documentos de demonstração.
@@ -157,7 +157,7 @@ Adiadas sem bloquear D1 nem D2: DP-SM0-22 (crédito) e DP-SM0-30 (só SM-7). DP-
 
 - **A decidir:** prazo máximo; devolução sem documento (proposta: proibida); segregação entre quem pede e quem autoriza; reembolso (modalidade original vs. numerário); produtos de peso variável e perecíveis.
 - **Recomendação:** sempre com documento; supervisor autoriza; reembolso em numerário até um limite e acima pela modalidade original.
-- **Devolução parcial (acrescentado na SM-0-R1, C-04; corrigido depois da conferência independente, RV-R1-02), proposta:** arredondamento do acumulado. Com `K` unidades já devolvidas no valor `R`, uma devolução de `k` unidades de uma linha de `n` unidades com montante final `L` vale `arred(L × (K + k) / n) − R`, *half-up*; o mesmo para base e imposto. A soma nunca excede `L` e, quando a linha se esgota, é exactamente `L` (V-12). Nos documentos de divisão por valores (SM-RQ-PAG-09), o INV-12 aplica-se a valores e não a quantidades.
+- **Devolução parcial (acrescentado na SM-0-R1, C-04; corrigido depois da conferência independente, RV-R1-02), proposta:** arredondamento do acumulado. Com `K` unidades já devolvidas no valor `R`, uma devolução de `k` unidades de uma linha de `n` unidades com montante final `L` vale `arred(L × (K + k) / n) − R`, *half-up*. Aplica-se só ao montante final: aplicada a base e imposto de forma independente, pode dar base + imposto ≠ montante devolvido (350,01 para 350,00), por isso a reconciliação dos três fica para a SM-3, com especificação, testes e decisão próprias (SM-1-D-R1, C-05). A soma nunca excede `L` e, quando a linha se esgota, é exactamente `L` (V-12). Nos documentos de divisão por valores (SM-RQ-PAG-09), o INV-12 aplica-se a valores e não a quantidades.
 
 ### DP-SM0-19 — Vários pagadores e divisão de contas
 

@@ -1,5 +1,16 @@
 # Estado do projecto
 
+**SM-1-D-R1 — correcção dirigida dos contratos do Núcleo Comercial (2026-12-12), documental.** Corrige C-01 a C-06 da revisão independente SM-1-D-M (branch `docs/sm-1-d-review`, `56655ad`, PR #83 Draft) na branch `docs/sm-1-domain-decisions` (PR #82 Draft), por *fast-forward* sobre `623c286`. Registo: [SM-1-D-R1](tasks/SM-1-D-R1.md).
+- **Contratos:**
+  - documento demonstrativo com promoção, desconto de linha e desconto de documento, calculado em etapas com o rateio antes do imposto;
+  - validação de tenant, moeda, posições e versões de política;
+  - unidade comercial (`UN`, `KG`, `L`) separada da entrada `G`; preço com unidade e `ProductUnitSpec`;
+  - tipos exactos opacos, com gramática e erros fixados;
+  - `ARIT-DEMO-1` em `commerce`; `fiscal` sem alteração; delimitação da D-019 sem a reescrever; teste arquitectural previsto.
+- **Decisão do responsável aplicada (C-05):** a SM-1 define só a devolução acumulada do montante final. A reconciliação de montante, base e imposto fica para a SM-3. SM-0, F-10 e DP-SM0-06/18 foram ajustados; F-17 usa a «maior parte fraccionária» (C-06).
+- **Estado:** as cinco DP continuam propostas e **não ratificadas**; `docs/decisions.md` inalterado; sem implementação, pacotes, persistência, migrações, serviços, desktop ou regras fiscais. Aguarda revisão incremental independente limitada a C-01 a C-06.
+- **Validação:** Node `v24.22.3`; oráculo dirigido `BigInt` sem divergências face aos vectores confirmados; `pnpm.cmd check` com saída 0 (2 177 + 2 esperadas, 13 *builds*); 39 eventos PD-65 (6 `gave-up`, 9 caminhos confirmados ausentes); `git diff --check` com saída 0.
+
 **SM-1-D — preparação das decisões técnicas do Núcleo Comercial (2026-12-12), proposta documental.** Branch `docs/sm-1-domain-decisions`, baseada em `main` `b268b4d`. Registo: [SM-1-D](tasks/SM-1-D.md).
 - Formaliza, sem ratificar, as recomendações das DP-SM0-02, 05, 06 (parte demonstrativa), 08 (parte demonstrativa) e 09: pacotes e dependências, contratos públicos, escalas e limites `bigint`, `ARIT-DEMO-1`, variante A ilustrativa, unidades e matriz V-01 a V-19.
 - Corrige na SM-0 a definição textual do maior resto: os cêntimos residuais seguem as maiores **partes fraccionárias**, com desempate pela posição original. Os exemplos existentes mantêm os mesmos resultados.

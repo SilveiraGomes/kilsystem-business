@@ -331,7 +331,7 @@ Movimento de stock: `{id, tenantId, branchId, locationId, productId, variantId?,
 
 **Fusão de linhas.** Ler de novo um artigo `UN` com o mesmo produto, preço, promoção e desconto **incrementa a quantidade da linha existente** (uma linha por combinação). Artigos de peso variável **nunca** se fundem: cada leitura ou etiqueta é uma linha (CA-04.4). A fusão muda o imposto em cêntimos (vector V-08), por isso a regra é fixa e declarada na política.
 
-**Devolução parcial (arredondamento do acumulado).** Seja uma linha de `n` unidades com montante final `L`, da qual já se devolveram `K` unidades no valor `R`. Uma devolução de `k` unidades vale `arred(L × (K + k) / n) − R`, com *half-up*. Aplica-se o mesmo à base e ao imposto. Consequências:
+**Devolução parcial (arredondamento do acumulado).** Seja uma linha de `n` unidades com montante final `L`, da qual já se devolveram `K` unidades no valor `R`. Uma devolução de `k` unidades vale `arred(L × (K + k) / n) − R`, com *half-up*. A fórmula aplica-se ao **montante final**. A base e o imposto de cada devolução **não** se obtêm aplicando a mesma fórmula a cada componente de forma independente. Isso pode dar base + imposto ≠ montante devolvido: numa linha de 700,00 (base 614,03, imposto 85,97), devolver 1 de 2 daria 307,02 + 42,99 = 350,01. A reconciliação simultânea de montante, base e imposto pertence à SM-3, com especificação, testes e decisão próprias (SM-1-D-R1, C-05). Consequências:
 - a soma das devoluções nunca excede `L` e nenhuma devolução é negativa, porque o acumulado arredondado nunca diminui;
 - quando a linha se esgota (`K + k = n`), a soma é exactamente `L`.
 
@@ -717,7 +717,7 @@ Os critérios de aceitação completos dos fluxos estão em [SM-0-flows.md](SM-0
 | --- | --- | --- | --- | --- | --- | --- |
 | SM-RQ-DEV-01 | Devolução autorizada, com referência ao documento original e motivo | RESP | Aprovado | D2 | DP-SM0-18 | Fluxo F-10 |
 | SM-RQ-DEV-02 | Correcções só por documento rectificativo ou anulação admitida; nunca edição | RESP; D-010; LEG F2 art. 8.º | Aprovado | D2 | — | Não existe operação de edição de documento |
-| SM-RQ-DEV-03 | Controlo de NC parciais e proibição sobre documentos anulados/totalmente rectificados | LEG F3 | Proposto | D2 | DP-SM0-18 | INV-12; devolução parcial por arredondamento do acumulado (§11.1, V-12): Σ valores, bases e impostos devolvidos nunca excede a linha e, esgotada a linha, é igual aos valores originais |
+| SM-RQ-DEV-03 | Controlo de NC parciais e proibição sobre documentos anulados/totalmente rectificados | LEG F3 | Proposto | D2 | DP-SM0-18 | INV-12; devolução parcial por arredondamento do acumulado do montante final (§11.1, V-12): Σ valores, bases e impostos devolvidos nunca excede a linha e, esgotada a linha, é igual aos valores originais; em cada devolução, base + imposto = montante devolvido, pela regra de reconciliação a decidir na SM-3 (nunca pela fórmula aplicada a cada componente de forma independente) |
 | SM-RQ-DEV-04 | Destino do artigo devolvido (stock vendável ou quebras) | PROP | Proposto | D2 | — | Movimento correspondente |
 | SM-RQ-DEV-05 | Reembolso pela modalidade original ou numerário, conforme política | PROP | Pendente | D2 | DP-SM0-18 | — |
 
