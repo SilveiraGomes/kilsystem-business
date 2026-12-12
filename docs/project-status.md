@@ -1,5 +1,12 @@
 # Estado do projecto
 
+**SM-1a-M — revisão independente de M1 + M2 (2026-12-13), GO condicionado.** Branch `review/sm-1a-independent`, criada no commit revisto `e5e5b55c6dd3734d0c02b8090b73d72478340f4c` (PR #86, base `main` `5f9b391`). Registo: [SM-1a-M](tasks/SM-1a-M.md).
+- **Parecer:** M1 e M2 conformes com D-289/D-290, SM-1-D e SM-1a; 94/94 testes `commerce`, oráculo `BigInt` independente e JavaScript compilado aprovados; V-16 reproduzido com 173,95 Kz de imposto demonstrativo.
+- **Mutações:** 15/15 não equivalentes detectadas; a remoção isolada de `new.target` sobreviveu como equivalência esperada; 16/16 reposições confirmadas por SHA-256.
+- **Validação:** Node `v24.22.3`; `pnpm.cmd check` aprovado à primeira (2 271 + 2 esperadas, 43 ficheiros, 14 builds); 39 eventos PD-65, 6 `gave-up`, zero timeouts e os nove caminhos citados ausentes; `git diff --check` limpo.
+- **RV-SM1AM-01 (Baixo):** `createAritDemo1Policy` usa uma referência congelada no cálculo, mas expõe em `policy.taxBreakdown` a porta injectada original e mutável; após mudança de v1 para v2, o resultado continua correctamente em v1 enquanto a propriedade pública mostra v2. Exige correcção dirigida ou aceitação expressa com contrato e teste.
+- **Estado:** GO condicionado; sem merge até decisão do responsável. SM-1b, persistência, migrações, serviços, desktop, `fiscal` e regras reais continuam NO-GO.
+
 **SM-1a — núcleo comercial puro implementado (2026-12-12), M1 + M2.** Branch `feat/sm-1a-commerce-core`, a partir da `main` `5f9b391`. Commits: M1 `a9c77c0` e M2 (este registo). Evidência em [SM-1a §6](tasks/SM-1a.md#6-execução-e-evidência-claude-code-2026-12-12).
 - **Entrega:** pacote `@kil-business/commerce`, dependente só de `shared-types`. Contém:
   - tipos exactos opacos em `bigint`, com classes e protótipos congelados;
