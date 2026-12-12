@@ -1,5 +1,18 @@
 # Estado do projecto
 
+**SM-1-D-R2 — fecho das pendências contratuais da SM-1-D (2026-12-12), documental.** Corrige SM1DR1M-01 a 08 da revisão incremental SM-1-D-R1-M (branch `docs/sm-1-d-r1-review`, `c18f9e8`) na branch `docs/sm-1-domain-decisions` (PR #82 Draft), por *fast-forward* sobre `3ae8b70`. Registo: [SM-1-D-R2](tasks/SM-1-D-R2.md).
+- **Instâncias opacas (01, Médio):** os tipos exactos passam a ter oito regras conjuntas: símbolo de criação não exportado, `new.target`, fábricas com a classe original, marca privada e congelamento. Uma prova temporária, compilada com TypeScript 5.9.3 e executada em JavaScript, recusou a construção directa, as subclasses e as falsificações (0 falhas); a mutação sem símbolo voltou a aceitar `new Money(-1n)`.
+- **Percentagens (02):** o limite estrutural `INT64_MAX` dá `out-of-range` e o funcional de 100 % dá `invalid-percentage` (`100.0001` → `invalid-percentage`).
+- **Restantes achados (03 a 08):**
+  - matriz razão → vector negativo para as 27 razões, sem códigos novos;
+  - cópia prévia e resultado congelado (P-01);
+  - restrição **proposta** do âmbito da D-019, sem efeito normativo até ratificação;
+  - `toDto`/`fromDto` completos;
+  - V-01/V-08: aritmética na SM-1a e fusão na SM-1b.
+- **Pendência aberta SM1-PEND-01:** desconto de documento percentual (SM-RQ-PRD-11 mantém o estatuto Aprovado); regra de conversão por especificar e decidir.
+- **Estado:** as cinco DP continuam propostas e **não ratificadas**; `docs/decisions.md` inalterado; SM-1a/SM-1b, pacotes, persistência, migrações e serviços em NO-GO. Aguarda revisão incremental independente.
+- **Validação:** Node `v24.22.3`. `pnpm.cmd check` #1 e #2 falharam, cada um com 2 *timeouts* de 5 s (classe PD-65, sem asserção): `local-authentication` e `[G22]` no #1, `[G05]` e `[S30]` no #2. Os quatro testes passaram isolados. O #3 foi aprovado (2 177 + 2 esperadas, 13 *builds*). Houve 39 eventos de limpeza por execução e todos os caminhos citados estão ausentes. `git diff --check` com saída 0. O `git fetch` inicial falhou por DNS e foi repetido antes da publicação. Detalhe na [SM-1-D-R2](tasks/SM-1-D-R2.md) §6.
+
 **SM-1-D-R1 — correcção dirigida dos contratos do Núcleo Comercial (2026-12-12), documental.** Corrige C-01 a C-06 da revisão independente SM-1-D-M (branch `docs/sm-1-d-review`, `56655ad`, PR #83 Draft) na branch `docs/sm-1-domain-decisions` (PR #82 Draft), por *fast-forward* sobre `623c286`. Registo: [SM-1-D-R1](tasks/SM-1-D-R1.md).
 - **Contratos:**
   - documento demonstrativo com promoção, desconto de linha e desconto de documento, calculado em etapas com o rateio antes do imposto;
