@@ -1,5 +1,42 @@
 # Estado do projecto
 
+**SM-1-D-R2-E — fecho editorial antes da ratificação (2026-12-12), documental.** Fecha os achados da revisão SM-1-D-R2-M (branch `docs/sm-1-d-r2-review`, `3e4d31a`, GO condicionado) na branch `docs/sm-1-domain-decisions` (PR #82 Draft), por *fast-forward* sobre `a7de4cb`. Registo: [SM-1-D-R2](tasks/SM-1-D-R2.md) §11.
+- **SM1DR2M-01 (Baixo):** critério 8 reescrito; é obrigatório detectar a remoção da verificação do símbolo, e a remoção isolada de `new.target` é mutação equivalente (defesa adicional).
+- **SM1DR2M-02 (Baixo):** `parse` só aceita `string` (verificado antes da gramática e de `BigInt`); `fromDto` recusa DTO nulo, incompleto ou com tipos errados; peso de rateio só `bigint` até `INT64_MAX`; `tenantId` e identificadores validados pelas funções de `shared-types` (`invalid-reference`); vectores I-08, DTO-02, A-03, E-08, T-03 e R-04; continuam 27 razões.
+- **SM1DR2M-03/04 (Informativos):** classe e protótipo congelados e verificação de marca privada do módulo (I-09), como requisito da implementação; ratificação a citar a D-010 e a D-019.
+- **Validação:** Node `v24.22.3`; provas dirigidas com 19 verificações e 0 falhas; V-01 a V-19 idênticos; `git diff --check` com saída 0; `pnpm.cmd check` aprovado à primeira (2 177 + 2 esperadas, 13 *builds*); 39 eventos de limpeza, caminhos citados ausentes.
+- **Estado:** cinco DP **não ratificadas**; `docs/decisions.md` inalterado; SM-1 em NO-GO. Passo seguinte: só verificação dirigida de SM1DR2M-01 a 04.
+
+**SM-1-D-R2 — fecho das pendências contratuais da SM-1-D (2026-12-12), documental.** Corrige SM1DR1M-01 a 08 da revisão incremental SM-1-D-R1-M (branch `docs/sm-1-d-r1-review`, `c18f9e8`) na branch `docs/sm-1-domain-decisions` (PR #82 Draft), por *fast-forward* sobre `3ae8b70`. Registo: [SM-1-D-R2](tasks/SM-1-D-R2.md).
+- **Instâncias opacas (01, Médio):** os tipos exactos passam a ter oito regras conjuntas: símbolo de criação não exportado, `new.target`, fábricas com a classe original, marca privada e congelamento. Uma prova temporária, compilada com TypeScript 5.9.3 e executada em JavaScript, recusou a construção directa, as subclasses e as falsificações (0 falhas); a mutação sem símbolo voltou a aceitar `new Money(-1n)`.
+- **Percentagens (02):** o limite estrutural `INT64_MAX` dá `out-of-range` e o funcional de 100 % dá `invalid-percentage` (`100.0001` → `invalid-percentage`).
+- **Restantes achados (03 a 08):**
+  - matriz razão → vector negativo para as 27 razões, sem códigos novos;
+  - cópia prévia e resultado congelado (P-01);
+  - restrição **proposta** do âmbito da D-019, sem efeito normativo até ratificação;
+  - `toDto`/`fromDto` completos;
+  - V-01/V-08: aritmética na SM-1a e fusão na SM-1b.
+- **Pendência aberta SM1-PEND-01:** desconto de documento percentual (SM-RQ-PRD-11 mantém o estatuto Aprovado); regra de conversão por especificar e decidir.
+- **Estado:** as cinco DP continuam propostas e **não ratificadas**; `docs/decisions.md` inalterado; SM-1a/SM-1b, pacotes, persistência, migrações e serviços em NO-GO. Aguarda revisão incremental independente.
+- **Validação:** Node `v24.22.3`. `pnpm.cmd check` #1 e #2 falharam, cada um com 2 *timeouts* de 5 s (classe PD-65, sem asserção): `local-authentication` e `[G22]` no #1, `[G05]` e `[S30]` no #2. Os quatro testes passaram isolados. O #3 foi aprovado (2 177 + 2 esperadas, 13 *builds*). Houve 39 eventos de limpeza por execução e todos os caminhos citados estão ausentes. `git diff --check` com saída 0. O `git fetch` inicial falhou por DNS e foi repetido antes da publicação. Detalhe na [SM-1-D-R2](tasks/SM-1-D-R2.md) §6.
+
+**SM-1-D-R1 — correcção dirigida dos contratos do Núcleo Comercial (2026-12-12), documental.** Corrige C-01 a C-06 da revisão independente SM-1-D-M (branch `docs/sm-1-d-review`, `56655ad`, PR #83 Draft) na branch `docs/sm-1-domain-decisions` (PR #82 Draft), por *fast-forward* sobre `623c286`. Registo: [SM-1-D-R1](tasks/SM-1-D-R1.md).
+- **Contratos:**
+  - documento demonstrativo com promoção, desconto de linha e desconto de documento, calculado em etapas com o rateio antes do imposto;
+  - validação de tenant, moeda, posições e versões de política;
+  - unidade comercial (`UN`, `KG`, `L`) separada da entrada `G`; preço com unidade e `ProductUnitSpec`;
+  - tipos exactos opacos, com gramática e erros fixados;
+  - `ARIT-DEMO-1` em `commerce`; `fiscal` sem alteração; delimitação da D-019 sem a reescrever; teste arquitectural previsto.
+- **Decisão do responsável aplicada (C-05):** a SM-1 define só a devolução acumulada do montante final. A reconciliação de montante, base e imposto fica para a SM-3. SM-0, F-10 e DP-SM0-06/18 foram ajustados; F-17 usa a «maior parte fraccionária» (C-06).
+- **Estado:** as cinco DP continuam propostas e **não ratificadas**; `docs/decisions.md` inalterado; sem implementação, pacotes, persistência, migrações, serviços, desktop ou regras fiscais. Aguarda revisão incremental independente limitada a C-01 a C-06.
+- **Validação:** Node `v24.22.3`; oráculo dirigido `BigInt` sem divergências face aos vectores confirmados; `pnpm.cmd check` com saída 0 (2 177 + 2 esperadas, 13 *builds*); 39 eventos PD-65 (6 `gave-up`, 9 caminhos confirmados ausentes); `git diff --check` com saída 0.
+
+**SM-1-D — preparação das decisões técnicas do Núcleo Comercial (2026-12-12), proposta documental.** Branch `docs/sm-1-domain-decisions`, baseada em `main` `b268b4d`. Registo: [SM-1-D](tasks/SM-1-D.md).
+- Formaliza, sem ratificar, as recomendações das DP-SM0-02, 05, 06 (parte demonstrativa), 08 (parte demonstrativa) e 09: pacotes e dependências, contratos públicos, escalas e limites `bigint`, `ARIT-DEMO-1`, variante A ilustrativa, unidades e matriz V-01 a V-19.
+- Corrige na SM-0 a definição textual do maior resto: os cêntimos residuais seguem as maiores **partes fraccionárias**, com desempate pela posição original. Os exemplos existentes mantêm os mesmos resultados.
+- **Sem implementação:** não cria pacotes, código, testes, dependências, persistência, *endpoints* nem alterações ao desktop; `docs/decisions.md` permanece inalterado. SM-1, fiscalidade real e PI-07 continuam sem autorização/decisão.
+- **Validação:** Node `v24.22.3`; oráculo aritmético inteiro aprovado depois de repetir uma tentativa inválida sob Node v20; `pnpm.cmd check` aprovado à primeira execução válida (2 177 + 2 esperadas, 13 *builds*); 39 eventos de limpeza, 6 desistências e os 9 caminhos confirmados ausentes; `git diff --check` final registado na tarefa.
+
 **SM-UX-M-INT — fecho documental das revisões SM-UX-M e SM-UX-R1-M; D-288 (2026-12-12).**
 - **Integração:** o PR #80 (SM-UX e SM-UX-R1) está na `main` (merge `2664fc6`). A branch das revisões `docs/sm-ux-r1-review` (`45cb2ad`) foi reconciliada com a `main` por merge (`8aa1866`), sem *rebase* nem *force push*. As revisões [SM-UX-M](tasks/SM-UX-M.md) e [SM-UX-R1-M](tasks/SM-UX-R1-M.md) ficam preservadas sem alteração do texto, com notas de encerramento. Registo: [SM-UX-M-INT](tasks/SM-UX-M-INT.md). O [PR documental #81](https://github.com/SilveiraGomes/kilsystem-business/pull/81) está aberto, **sem merge**.
 - **[D-288](decisions.md):**

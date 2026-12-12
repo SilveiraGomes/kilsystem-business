@@ -159,7 +159,7 @@ Os quatro mecanismos de pagamento são distintos (DP-SM0-19, revista na SM-0-R1)
   - CA-10.3 O operador que pede não pode autorizar a sua própria devolução (DP-SM0-18).
   - CA-10.4 O movimento de stock vai para «quebras» e não para o stock vendável.
   - CA-10.5 Evento com os dois actores, o motivo e o documento. A autorização do supervisor é de uso único, ligada a esta devolução, e não substitui a sessão do operador.
-  - CA-10.7 Devolução parcial com arredondamento: numa linha de 3 unidades que vale 1,00, devolver 1 + 1 + 1 dá 0,33 + **0,34** + 0,33 (arredondamento do acumulado: 0,33 / 0,67 / 1,00); a soma é exactamente 1,00 e nunca a excede, também para base e imposto (V-12, DP-SM0-18).
+  - CA-10.7 Devolução parcial com arredondamento: numa linha de 3 unidades que vale 1,00, devolver 1 + 1 + 1 dá 0,33 + **0,34** + 0,33 (arredondamento do acumulado: 0,33 / 0,67 / 1,00); a soma é exactamente 1,00 e nunca a excede (V-12, DP-SM0-18). A base e o imposto de cada devolução seguem a regra de reconciliação a decidir na SM-3, com base + imposto = montante devolvido; não se aplica a fórmula a cada componente de forma independente (SM-1-D-R1, C-05).
   - CA-10.6 Variante de anulação: um documento nunca entregue ao adquirente é anulado com motivo `N`; um documento com NC activa não pode ser anulado (F3 n.º 31).
 - **Requisitos:** SM-RQ-DEV-01 a 04, SM-RQ-FIS-06.
 
@@ -222,7 +222,7 @@ Fluxo novo da SM-0-R1 (C-04; RV-SM0M-02). Valores **ilustrativos**, com a polít
   1. Venda com 2 águas (linha fundida, 700,00) e banana 0,742 kg (890,40).
   2. Desconto de linha de 5 % na água, dentro do limite do operador: 35,00, linha **665,00**.
   3. Desconto de linha de 10 % na banana, acima do limite: o POS pede o segundo actor; o Supervisor Demo B autoriza; 89,04, linha **801,36**.
-  4. Desconto de documento de 50,00 Kz (3,41 % de 1 466,36), dentro do limite do operador, sem segundo actor. Repartição pelo maior resto, proporcional a 665,00 e 801,36: quotas exactas 22,6751… e 27,3248…; truncadas 22,67 + 27,32 = 49,99; o cêntimo em falta vai para a maior parte truncada (linha 1): **22,68 + 27,32 = 50,00**.
+  4. Desconto de documento de 50,00 Kz (3,41 % de 1 466,36), dentro do limite do operador, sem segundo actor. Repartição pelo maior resto, proporcional a 665,00 e 801,36: quotas exactas 22,6751… e 27,3248…; truncadas 22,67 + 27,32 = 49,99; o cêntimo em falta vai para a maior parte fraccionária (linha 1: 0,51… cêntimo contra 0,48…): **22,68 + 27,32 = 50,00**.
   5. Montantes finais: água **642,32**, banana **774,04**, total **1 416,36**.
   6. Imposto ilustrativo por linha (variante A): água 78,89 (base 563,43), banana 95,06 (base 678,98). Totais por soma: imposto 173,95, base 1 242,41, total 1 416,36.
 - **Critérios de aceitação:**
