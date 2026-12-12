@@ -1,7 +1,7 @@
 # Estado do projecto
 
 **SM-UX-M-INT — fecho documental das revisões SM-UX-M e SM-UX-R1-M; D-288 (2026-12-12).**
-- **Integração:** o PR #80 (SM-UX e SM-UX-R1) está na `main` (merge `2664fc6`). A branch das revisões `docs/sm-ux-r1-review` (`45cb2ad`) foi reconciliada com a `main` por merge (`8aa1866`), sem *rebase* nem *force push*. As revisões [SM-UX-M](tasks/SM-UX-M.md) e [SM-UX-R1-M](tasks/SM-UX-R1-M.md) ficam preservadas sem alteração do texto, com notas de encerramento. Registo: [SM-UX-M-INT](tasks/SM-UX-M-INT.md). O PR documental fica por abrir, **sem merge**.
+- **Integração:** o PR #80 (SM-UX e SM-UX-R1) está na `main` (merge `2664fc6`). A branch das revisões `docs/sm-ux-r1-review` (`45cb2ad`) foi reconciliada com a `main` por merge (`8aa1866`), sem *rebase* nem *force push*. As revisões [SM-UX-M](tasks/SM-UX-M.md) e [SM-UX-R1-M](tasks/SM-UX-R1-M.md) ficam preservadas sem alteração do texto, com notas de encerramento. Registo: [SM-UX-M-INT](tasks/SM-UX-M-INT.md). O [PR documental #81](https://github.com/SilveiraGomes/kilsystem-business/pull/81) está aberto, **sem merge**.
 - **[D-288](decisions.md):**
   - revisão incremental aprovada;
   - UXM-01 a UXM-08 fechados;

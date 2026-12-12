@@ -1,7 +1,7 @@
 # SM-UX-M-INT — Fecho documental das revisões SM-UX-M e SM-UX-R1-M
 
-- Estado: **branch das revisões reconciliada com a `main`, notas de encerramento e D-288 registadas (só documentação).** PR documental por abrir, **sem merge**.
-- Mandato: «KIL BUSINESS — SM-UX-M-INT — Fecho documental das revisões SM-UX-M e SM-UX-R1-M», decisão do responsável de 2026-12-12. Executor: Claude Code.
+- Estado: **branch das revisões reconciliada com a `main`, notas de encerramento e D-288 registadas (só documentação).** [PR documental #81](https://github.com/SilveiraGomes/kilsystem-business/pull/81) aberto, **sem merge**.
+- Mandato: «KIL BUSINESS — SM-UX-M-INT — Fecho documental das revisões SM-UX-M e SM-UX-R1-M», decisão do responsável de 2026-12-12. Executor: Codex, através do VS Code.
 - Decisão registada: **[D-288](../decisions.md)**:
   - aprova a revisão incremental SM-UX-R1-M e reconhece o encerramento de UXM-01 a UXM-08;
   - ratifica a integração do PR #80;
@@ -65,12 +65,12 @@ Executada em 2026-12-12 na worktree `C:/KIL-WT/sm-ux-r1-review`, com Node.js `v2
 | `pnpm.cmd check` #2 | **Saída 1** em 230 s. `lint` e `typecheck` passaram. Houve 1 *timeout*, `local-sessions` `[S02]` (5 680 ms), com 2 176 aprovados e 2 *expected fail*. O `build` não correu |
 | `local-sessions` isolado | **saída 0** em 40 s: 81/81 |
 | `pnpm.cmd check` #3 | **Saída 0** em 262 s: 38/38 ficheiros, 2 177 aprovados e 2 *expected fail* (2 179), 13 *builds*, 0 *timeouts* |
-| **PD-65**, nas três execuções do `check` | 39 eventos `[kil-test-cleanup]` em cada uma (33 `retry`, 6 `gave-up`) e 9 pastas `kil-business-infra-*` distintas, todas ausentes no fim, como no perfil de referência |
+| `pnpm.cmd check` #4 (Codex, após abertura do PR #81) | **Saída 0**: `lint`, `typecheck`, 38/38 ficheiros, 2 177 aprovados e 2 *expected fail* (2 179), 13 *builds*, 0 *timeouts* |
+| **PD-65**, nas quatro execuções do `check` | 39 eventos `[kil-test-cleanup]` em cada uma (33 `retry`, 6 `gave-up`) e 9 pastas `kil-business-infra-*` distintas, todas ausentes no fim, como no perfil de referência |
 
-As falhas das execuções #1 e #2 e do grupo dos 4 ficheiros são *timeouts* de 5 s em testes de persistência, num diff só de documentação. Variam de execução para execução, o que corresponde à PD-65 (aberta); a causa não foi verificada. Uma causa possível é a primeira utilização de um `node_modules` acabado de instalar com o antivírus activo (não verificado). **Essas execuções não são declaradas aprovadas.** Só a execução #3 passou.
+As falhas das execuções #1 e #2 e do grupo dos 4 ficheiros são *timeouts* de 5 s em testes de persistência, num diff só de documentação. Variam de execução para execução, o que corresponde à PD-65 (aberta); a causa não foi verificada. Uma causa possível é a primeira utilização de um `node_modules` acabado de instalar com o antivírus activo (não verificado). **Essas execuções não são declaradas aprovadas.** As execuções #3 e #4 passaram.
 
 **Não executado:**
-- abertura do PR no GitHub: não há `gh` instalado; a descrição está em §6;
 - revisão independente desta integração;
 - ensaios do protótipo (`validate.mjs`, `browser-check.mjs`): o protótipo não mudou nesta tarefa e já estava validado na SM-UX-R1 e na SM-UX-R1-M.
 
@@ -87,7 +87,7 @@ As falhas das execuções #1 e #2 e do grupo dos 4 ficheiros são *timeouts* de 
 
 ## 6. Descrição do PR
 
-Base `main`, cabeça `docs/sm-ux-r1-review`: <https://github.com/SilveiraGomes/kilsystem-business/compare/main...docs/sm-ux-r1-review>. O `gh` não está instalado nesta máquina, por isso o responsável abre o PR com o texto seguinte.
+[PR #81](https://github.com/SilveiraGomes/kilsystem-business/pull/81), base `main`, cabeça `docs/sm-ux-r1-review`, aberto pelo Codex através da integração GitHub, sem *auto-merge*. Descrição publicada:
 
 ```markdown
 ## SM-UX-M-INT — fecho documental das revisões SM-UX-M e SM-UX-R1-M (D-288)
@@ -115,5 +115,4 @@ migrações nem `apps/desktop`. Validação em `docs/tasks/SM-UX-M-INT.md` §4.
 
 **Não fazer merge sem o GO expresso do responsável.**
 
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
