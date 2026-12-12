@@ -124,3 +124,21 @@ Fluxos pelo `browser-check.mjs` (grupo «fluxos», 5/5 em Edge e Chrome) e pelos
 ## 12. Estado final
 
 `C:/KIL-WT/sm-ux-r1`: `HEAD = 915138f1a634666be2384959d31e6a2fe90ecb0b`, árvore limpa, nenhum hash de ficheiro versionado alterado (cada reposição por SHA-256 igual ao original). `C:/KIL-WT/sm-ux-r1-review`: só este ficheiro novo, sem commit.
+
+## Nota de encerramento (2026-12-12)
+
+Acrescentada na [SM-UX-M-INT](SM-UX-M-INT.md). O texto acima é o registo histórico da revisão de `915138f` e não foi alterado.
+
+| Ponto | Estado em 2026-12-12 |
+| --- | --- |
+| Revisão | Aprovada pelo responsável na [D-288](../decisions.md). Publicada no commit `45cb2adf4a8c72c3e1b8736dfed88a134411cf32` (branch `docs/sm-ux-r1-review`) |
+| UXM-01 a UXM-08 | Fechados e confirmados de forma independente |
+| PR #80 | Integrado na `main` por merge (`2664fc6371056643bbf941c7d11468363694ac33`); integração ratificada pela D-288 |
+| RV-R1-UX-01 (Baixo) | Aceite como **pendência não bloqueante** para polimento posterior (setas na lista de passos do guia) |
+| RV-R1-UX-02 (Informativo) | Limitação de rolagem conhecida a 1280 × 720 com o guia aberto; o total e «Pagar» ficam sempre visíveis |
+| RV-R1-UX-03 (Informativo) | `validate.mjs` e `browser-check.mjs` continuam fora do `pnpm check`. A D-288 autoriza uma futura tarefa isolada para um gate de qualidade próprio, sem alterar automaticamente o `pnpm check` |
+| RV-R1-UX-04 (Informativo) | Perfil temporário deixado em `TEMP` se o ensaio for interrompido por fora; mantido como registado |
+| Guia de cenários no POS | Recolhido por omissão, confirmado pela D-288 (§11, segunda decisão) |
+| Evidência | 40 capturas PNG mantidas |
+| Recursos temporários (§10) | Depois da entrega, o executor verificou que não restava nenhuma pasta `kil-smux*` em `TEMP` nem processos de navegador destes ensaios |
+| Fora do âmbito | SM-1, persistência comercial, operações reais, emissão fiscal, D3-A, D4 e E1.08 continuam sem autorização |

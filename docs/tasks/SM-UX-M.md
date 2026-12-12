@@ -263,3 +263,18 @@ Pontos positivos verificados: leitura por Enter com regresso consistente do foco
 - Ficheiros versionados do protótipo: SHA-256 repostos e confirmados iguais após cada mutação; `git diff HEAD` vazio.
 - Recursos temporários (D-128): pasta `%TEMP%\kil-sm-ux-m-20261211-225817` (scripts CDP, perfis dos navegadores, ficheiros de teste do logotipo, capturas locais não versionadas e cópias de segurança das mutações) e o ficheiro-ponteiro `%TEMP%\kil-sm-ux-m-current.txt`, criados por esta revisão, removidos no fim por `fs.rmSync` de caminho literal confirmado; remoção verificada (ver mensagem final).
 - Nenhum processo `msedge.exe`/`chrome.exe` iniciado por esta revisão foi deixado em execução (terminados pelo PID de cada lançamento).
+
+## Nota de encerramento (2026-12-12)
+
+Acrescentada na [SM-UX-M-INT](SM-UX-M-INT.md). O texto acima é o registo histórico da revisão de `e278296` e não foi alterado. As afirmações sobre o estado reportam-se a essa data: «GO condicionado», PR #80 em rascunho, 35 capturas.
+
+| Ponto | Estado em 2026-12-12 |
+| --- | --- |
+| UXM-01 a UXM-08 | **Fechados.** Corrigidos na [SM-UX-R1](SM-UX-R1.md) (commit `915138f1a634666be2384959d31e6a2fe90ecb0b`) e confirmados pela revisão incremental independente [SM-UX-R1-M](SM-UX-R1-M.md) (`45cb2adf4a8c72c3e1b8736dfed88a134411cf32`, veredicto GO). M2, M3 e M6 passaram a ser detectados |
+| UXM-09, UXM-11, UXM-12 | Informativos, mantidos como registados (limitações da demonstração, CSP só representativa por `file://`, talão sem impressão de 80 mm) |
+| UXM-10 | Informativo. A SM-UX-R1 acrescentou as capturas 36 a 39, com a faixa do cenário aberta e recolhida em três resoluções |
+| UXM-13 | Informativo, retomado como RV-R1-UX-03. A [D-288](../decisions.md) autoriza uma futura tarefa isolada para um gate de qualidade próprio, sem alterar automaticamente o `pnpm check` |
+| PR #80 | Integrado na `main` por merge (`2664fc6371056643bbf941c7d11468363694ac33`) |
+| Evidência | 40 capturas PNG mantidas em `prototypes/sm-ux/evidence/` (D-287 (4), D-288) |
+| DEP-UX-01 e DEP-UX-02 | Guia de marca e logotipo oficiais ainda pendentes; não bloqueantes |
+| Decisões | [D-287](../decisions.md) (mandato da SM-UX-R1) e [D-288](../decisions.md) (aprovação da SM-UX-R1 e ratificação da integração). A SM-1 continua sem autorização |

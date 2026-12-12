@@ -1,6 +1,6 @@
 # SM-UX-R1 — Correcção dirigida do protótipo Supermercado/POS
 
-- Estado: **correcções UXM-01 a UXM-08 aplicadas e validadas; publicadas na branch técnica `feat/sm-ux-supermarket-demo`, sem merge.** PR #80 continua em rascunho.
+- Estado: **concluída. UXM-01 a UXM-08 fechados e confirmados pela revisão incremental [SM-UX-R1-M](SM-UX-R1-M.md) (GO). PR #80 integrado na `main` (merge `2664fc6`) e ratificado pela [D-288](../decisions.md).** RV-R1-UX-01 (Baixo) fica como pendência não bloqueante. O guia recolhido por omissão no POS (§6) foi confirmado. O texto abaixo é o registo da entrega de `915138f`; o fecho está na [SM-UX-M-INT](SM-UX-M-INT.md).
 - Mandato: «KIL BUSINESS — SM-UX-R1 — Correcção dirigida do protótipo Supermercado/POS», decisão do responsável de 2026-12-12, registada na [D-287](../decisions.md). Executor: Claude Code. Revisor: `kil-independent-reviewer`.
 - Origem: revisão independente SM-UX-M (branch `docs/sm-ux-m-review`, `0262cb4515ffac63d69ffdf55fea14f99936aad8`) da cabeça `e27829613741821578e41f90d9a2f44c780f4f33`, com veredicto GO condicionado e os achados UXM-01 a UXM-13.
 - Âmbito autorizado:
