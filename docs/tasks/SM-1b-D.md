@@ -101,3 +101,16 @@ Testar também conservação de quantidades, repetição de leituras em sequênc
 4. Produzir parecer documental dirigido, sem abrir código do pacote nem instalar hardware.
 
 **A implementação da SM-1b exige uma decisão de autorização distinta da D-290**, branch técnica nova, commits e testes, revisão independente e GO de merge. Não integrar a proposta documental como se fosse decisão ratificada.
+
+## 7. Deliberação do responsável — D-291 (2026-12-13)
+
+As decisões finais diferem parcialmente da recomendação do parecer [SM-1b-D-M](SM-1b-D-M.md), preservado integralmente como evidência histórica. O presente §7 prevalece sobre todas as alternativas ainda não aprovadas das §§3 e 6; ver [D-291](../decisions.md) e o mandato [SM-1b](SM-1b.md).
+
+1. **Aprovada opção A**: leituras com `LineDiscount.AMOUNT` nunca se fundem, preservando desconto por leitura. Apenas `NONE`/`PERCENT` equivalente é fusível.
+2. **Posições:** menor `originalPosition` do grupo, saída em ordem da primeira ocorrência, `sourcePositions` ascendentes; duplicadas → `duplicate-position`; sem normalização implícita; `mergeUnitReadings` recebe sempre as leituras originais. O teste de idempotência `merge(merge(R))` de §5 não se aplica, pois a saída contém proveniência e não tem o formato de entrada. Exige-se determinismo de `merge(R)` sobre a mesma entrada e invariância monetária à permutação quando as posições são fixas.
+3. **Segurança:** o responsável **não adopta R-A** (usar `calculateDocument` completo apenas para validar). A operação calcula já descontos, impostos e totais e pode executar a porta de política antes da fusão, introduzindo erros ou comportamento dependente de estado. Adopta-se **R-B restrita**: adicionar à política `commerce` uma operação pública **apenas de validação/normalização** que reutiliza a etapa 0 interna, captura a entrada uma única vez e devolve snapshots congelados com marcas genuínas. Nenhum cálculo ou porta fiscal é executado nesta validação. Não expor `isMoney`, `isCommercialQuantity` ou marcas internas. O teste arquitectural CM-A06 pode mudar apenas para a adição autorizada.
+4. **Limites:** `UN` somada por `bigint`; acima de `INT64_MAX` → `arithmetic-overflow` no campo da leitura que excedeu, antes da criação da quantidade. Erros estruturais da etapa 0 precedem esta verificação.
+5. **Unidades:** `KG` e `L` nunca se fundem neste recorte. `G` não é unidade comercial.
+6. **Vectores e arquitectura:** incorporar L-05..07, corrigir SM1B-03 (700,00 e imposto 85,97; separadas 85,98), SM1B-07 (taxas diferentes = linhas separadas; referências de políticas diferentes = rejeição) e acrescentar SM1B-14..22; adaptar CM-A05 e acrescentar RS-A. Para SM1B-17, testar determinismo sobre a lista original, conservação e proveniência; não prometer idempotência de entrada de resultados fundidos.
+
+**Estado:** D-291 autoriza iniciar exclusivamente a implementação da SM-1b nas fronteiras do mandato [SM-1b](SM-1b.md). Não autoriza integrar o futuro PR sem revisão independente nem activar POS, fiscalidade ou qualquer serviço.
