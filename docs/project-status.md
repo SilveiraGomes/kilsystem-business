@@ -1,5 +1,16 @@
 # Estado do projecto
 
+**SM-1b-M2 — pacote `retail-supermarket` e fusão de leituras UN (2026-12-13).** Mesma branch `feat/sm-1b-retail-line-merge` (PR #89, Draft), sobre o M1 `d08d93b`. Evidência em [SM-1b §6](tasks/SM-1b.md#6-execução-m2-claude-code-2026-12-13).
+- **Fusão:** `mergeUnitReadings` valida todas as leituras só com `policy.validateReadings` e funde apenas `UN` equivalentes, pela chave §5.1 com valores exactos. Nunca funde `KG`, `L` nem `AMOUNT`.
+- **Posições e limites:** a linha fundida fica na menor posição; a saída segue a ordem da primeira ocorrência e publica `sourcePositions`. A soma é feita em `bigint`; exceder o limite dá `arithmetic-overflow`.
+- **Testes:**
+  - SM1B-01..22 e P1: V-01 1,00/0,99, V-08 128,95/128,97 e CA-06.7 700,00 com imposto 85,97/85,98;
+  - CM-A05 com um único consumidor e RS-A;
+  - 17/17 mutações detectadas e *smoke* do `dist` 14/14.
+- **Validação:** `pnpm.cmd check` com Node 24.22.3 e saída 0 (2 316 + 2 *expected fail*, 15 builds, 0 *timeouts*), também numa worktree limpa com `install --frozen-lockfile` e `build` prévio (O-M1-01).
+- **PD-65:** 39 avisos de limpeza por execução, 6 desistências, 9 caminhos ausentes no fim.
+- **Estado:** revisão independente de M1+M2 pendente; merge só com GO expresso. `database`, `fiscal`, serviços, APIs, desktop, equipamentos e POS continuam NO-GO.
+
 **SM-1b-M1 — validação de leituras em `commerce` (2026-12-13).** Branch `feat/sm-1b-retail-line-merge` (worktree `C:/KIL-WT/sm-1b`), a partir da `main` `a127569`. Evidência em [SM-1b §5](tasks/SM-1b.md#5-execução-m1-claude-code-2026-12-13).
 - `CommercialArithmeticPolicy.validateReadings({ tenantId, currency, lines })` executa só a etapa 0 existente, com `DocumentDiscount.NONE`. Devolve cópias normalizadas e congeladas.
 - O contexto da validação contém só as referências da política: a porta de decomposição fica fora de alcance por tipo. Etapas 1 a 4 inalteradas.
