@@ -459,6 +459,62 @@ describe('commerce document — stage 0 order and results', () => {
     policy.calculateDocument(documentOf([base()]));
     expect(receivers).toEqual([true, true]);
   });
+
+  it('[PO-04] keeps a non-default injected reference coherent from the facade to the result (RV-F1M-01)', () => {
+    const custom = { id: 'TAX-DEMO-X', version: 3 } as const;
+    const demo = createTaxDemoAPolicy();
+    const policy = createAritDemo1Policy({
+      reference: { ...custom },
+      splitIncludedTax: (finalAmount, tax) => demo.splitIncludedTax(finalAmount, tax),
+    });
+    const declaring = (reference: unknown): CommercialDocumentInput => {
+      const f17 = f17Document();
+      return documentOf(
+        f17.lines.map((line) => withLine(line, { taxBreakdownPolicy: reference })),
+        f17.documentDiscount,
+      );
+    };
+    expect(policy.taxBreakdown.reference).toEqual(custom);
+
+    // Todas as linhas declaram TAX-DEMO-X v3; o cálculo aceita-o e mantém a referência capturada.
+    const document = declaring({ ...custom });
+    expect(document.lines.map((line) => line.taxBreakdownPolicy)).toEqual([custom, custom]);
+    const result = policy.calculateDocument(document);
+    expect(result.taxBreakdownPolicy).toEqual(custom);
+    expect(result.taxBreakdownPolicy).toEqual(policy.taxBreakdown.reference);
+    expect(result.lines.map((line) => line.input.taxBreakdownPolicy)).toEqual([custom, custom]);
+    expect(result.taxSummary.map((entry) => entry.taxBreakdownPolicy)).toEqual([custom]);
+
+    // Valores F-17/V-16 e invariantes monetários.
+    expect(result.lines.map((line) => line.finalAmount.toCanonicalString())).toEqual(['642.32', '774.04']);
+    expect(result.lines.map((line) => line.taxAmount.toCanonicalString())).toEqual(['78.89', '95.06']);
+    expect(result.taxAmount.toCanonicalString()).toBe('173.95');
+    expect(result.baseAmount.toCanonicalString()).toBe('1242.41');
+    expect(result.totalAmount.toCanonicalString()).toBe('1416.36');
+    let total = 0n;
+    let base = 0n;
+    let tax = 0n;
+    for (const line of result.lines) {
+      expect(line.baseAmount.minorUnits + line.taxAmount.minorUnits).toBe(line.finalAmount.minorUnits);
+      total += line.finalAmount.minorUnits;
+      base += line.baseAmount.minorUnits;
+      tax += line.taxAmount.minorUnits;
+    }
+    expect([result.totalAmount.minorUnits, result.baseAmount.minorUnits, result.taxAmount.minorUnits]).toEqual([total, base, tax]);
+    expect(result.baseAmount.minorUnits + result.taxAmount.minorUnits).toBe(result.totalAmount.minorUnits);
+    const summary = result.taxSummary[0];
+    expect([summary?.finalAmount.minorUnits, summary?.baseAmount.minorUnits, summary?.taxAmount.minorUnits]).toEqual([total, base, tax]);
+
+    // Referências diferentes da capturada, incluindo a predefinida TAX-DEMO-A v1, são recusadas.
+    for (const other of [
+      { id: 'TAX-DEMO-A', version: 1 },
+      { id: 'TAX-DEMO-X', version: 2 },
+      { id: 'TAX-DEMO-X', version: 4 },
+      { id: 'TAX-DEMO-Y', version: 3 },
+    ]) {
+      expect(reasonOf(() => policy.calculateDocument(declaring(other)))).toBe('policy-mismatch');
+    }
+  });
 });
 
 describe('commerce — reason matrix (SM-1-D §9.4)', () => {

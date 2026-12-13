@@ -1,5 +1,16 @@
 # Estado do projecto
 
+**SM-1a-F2 — fecho da cobertura RV-F1M-01 (2026-12-13).** A revisão incremental SM-1a-F1-M (`review/sm-1a-f1-independent` `857a175`) deu GO a RV-SM1AM-01 e registou RV-F1M-01 (Baixo, não bloqueante) e RV-F1M-02 (Informativo). Commit único de teste na branch `feat/sm-1a-commerce-core` sobre `bd10e8e` (este registo); código de produção inalterado. Evidência em [SM-1a §8](tasks/SM-1a.md#8-sm-1a-f2--fecho-da-cobertura-rv-f1m-01-claude-code-2026-12-13).
+- **Teste:** PO-04, com uma porta injectada `TAX-DEMO-X` v3. As referências da fachada, do resultado, das linhas e do resumo são coerentes. V-16 mantém 173,95 Kz e os invariantes monetários. As referências diferentes, incluindo `TAX-DEMO-A` v1, são recusadas com `policy-mismatch`.
+- **Validação:** Node `v24.22.3`.
+  - Testes `commerce`: 97/97.
+  - A mutação M7 (`TAX_DEMO_A` fixo) é detectada pelo PO-04.
+  - `git diff --check` com saída 0.
+  - `pnpm.cmd check` #1 com saída 1, por 4 *timeouts* PD-65 sem asserção em testes SQLite não alterados; os 4 ficheiros passam isolados (430/430).
+  - `pnpm.cmd check` #2 com saída 0: 2 274 + 2 esperadas, 14 *builds*, zero *timeouts*.
+  - PD-65: 39 eventos (33 `retry`, 6 `gave-up`) em cada execução; os 9 caminhos estão ausentes.
+- **Estado:** RV-F1M-01 fechado; sem achados abertos nas revisões da SM-1a. **O PR #86 (Draft) está pronto para a decisão final de integração**, que exige GO expresso do responsável. SM-1b, persistência, migrações, serviços, desktop, `fiscal` e regras fiscais reais continuam NO-GO.
+
 **SM-1a-F1 — correcção dirigida de RV-SM1AM-01 (2026-12-13).** Revisão independente SM-1a-M (Codex, `review/sm-1a-independent` `08f503b`): GO condicionado com um único achado Baixo. Correcção na branch `feat/sm-1a-commerce-core` sobre `e5e5b55`, em commit único (este registo). Evidência em [SM-1a §7](tasks/SM-1a.md#7-sm-1a-f1--correcção-dirigida-de-rv-sm1am-01-claude-code-2026-12-13).
 - **Correcção:** `createAritDemo1Policy` deixa de expor a porta injectada mutável e passa a expor em `taxBreakdown` uma fachada congelada. A fachada tem a referência e a função capturadas na criação, as mesmas que o cálculo usa. A porta continua a ser lida uma vez e a função a ser chamada com a porta como `this`. Sem alteração aritmética, fiscal, de razões de erro ou de API exportada.
 - **Validação:** Node `v24.22.3`.

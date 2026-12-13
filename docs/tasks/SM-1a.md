@@ -327,3 +327,63 @@ retenção da porta original); smoke do dist 14/14; pnpm check aprovado com
 Node 24.22.3. Sem alteração aritmética, fiscal, de razões de erro ou de API.
 Sem merge e sem SM-1b.
 ```
+
+## 8. SM-1a-F2 — Fecho da cobertura RV-F1M-01 (Claude Code, 2026-12-13)
+
+- **Origem:** revisão incremental SM-1a-F1-M, relatório `docs/tasks/SM-1a-F1-M.md` na branch `review/sm-1a-f1-independent`, commit `857a1754765193b4f260186cbffea7c90992ae7f`. Veredicto: GO, com **RV-F1M-01 (Baixo, não bloqueante)**. Nenhum teste calculava um documento com uma porta de referência diferente de `TAX-DEMO-A` v1, e a mutação M7 (contexto interno com `TAX_DEMO_A` fixo em vez de `facade.reference`) sobrevivia aos 96 testes. RV-F1M-02 (Informativo: a fachada não expõe `classification`) não exige acção.
+- **Base:** `feat/sm-1a-commerce-core` em `bd10e8ecec5adc7820f9f449da458a505931d298`, confirmada igual a `origin` depois de `git fetch origin`; `origin/main` continua em `5f9b391`.
+- **Âmbito:** só `tests/commerce-document-validation.test.ts`, este ficheiro e `docs/project-status.md`. **Código de produção inalterado**, porque o teste novo passou com a implementação actual. Não há defeito real a corrigir.
+
+### 8.1 Teste PO-04
+
+Teste novo `[PO-04]` em `tests/commerce-document-validation.test.ts`, com uma porta injectada válida de referência **`TAX-DEMO-X` v3**, que delega na variante A demonstrativa:
+
+1. o documento F-17 declara `TAX-DEMO-X` v3 em todas as linhas (verificado sobre o próprio documento);
+2. `createAritDemo1Policy` aceita a porta personalizada;
+3. `policy.taxBreakdown.reference`, `result.taxBreakdownPolicy`, a referência de cada linha do resultado e a do resumo por taxa são iguais a `TAX-DEMO-X` v3;
+4. os valores de F-17/V-16 mantêm-se: finais 642,32 e 774,04; imposto por linha 78,89 e 95,06; imposto **173,95**; base 1 242,41; total 1 416,36. Os invariantes também se mantêm: base + imposto = final em cada linha; total, base e imposto do documento iguais às somas das linhas; base + imposto = total; resumo igual às somas;
+5. `TAX-DEMO-A` v1 (a predefinida), `TAX-DEMO-X` v2, `TAX-DEMO-X` v4 e `TAX-DEMO-Y` v3 são recusadas com `policy-mismatch`.
+
+**Suite `commerce`:** 5 ficheiros, **97/97** (96 anteriores e o PO-04).
+
+### 8.2 Mutação M7
+
+Executada com `mutate-m7.mjs`, fora do repositório: `taxBreakdownPolicy: facade.reference` passa a `taxBreakdownPolicy: TAX_DEMO_A` no contexto de `createAritDemo1Policy` (uma única ocorrência).
+
+| ID | Mutação | Resultado | Detectada por |
+| --- | --- | --- | --- |
+| M7 | contexto interno com `TAX_DEMO_A` fixo em vez da referência injectada | **detectada** (1 falha, 96 aprovados) | só o PO-04: o documento `TAX-DEMO-X` v3 é recusado com `policy-mismatch (taxBreakdownPolicy)` |
+
+O ficheiro foi reposto a partir de uma cópia em bytes; o SHA-256 é igual ao original (`63e1b6c8…a8e223c4`).
+
+### 8.3 Validação
+
+| Verificação | Resultado |
+| --- | --- |
+| Runtime | Node `v24.22.3`, activado só no processo; não houve instalação nova |
+| *Lint* do ficheiro de teste | saída 0 |
+| Testes `commerce` | 97/97 |
+| M7 | detectada pelo PO-04 |
+| `git diff --check` | saída 0 |
+| `pnpm.cmd check` #1 | **saída 1** (174 s) por 4 *timeouts* da classe PD-65, sem falhas de asserção, em testes SQLite que esta tarefa não altera: `[R-S05b]` (`installation-recovery`) e `[S23]` (`local-sessions`), por *timeout* de teste de 5 s; `[RI03]` (`rbac-sqlite-integrity`) e «stores and isolates branches of every sector» (`tenant-isolation`), por *timeout* de *hook* de 10 s. Resultado: 2 270 aprovados, 4 falhados e 2 *expected fail*; o *build* não correu |
+| Ficheiros dos 4 *timeouts*, isolados | saída 0: 4 ficheiros, 430/430 |
+| `pnpm.cmd check` #2 | **saída 0** (180 s): *lint* e *typecheck* aprovados; 43 ficheiros de teste com 2 274 aprovados + 2 *expected fail* (2 276); 14 `Done` de *build*; zero *timeouts* |
+| PD-65 | em cada execução, 39 eventos `[kil-test-cleanup]` (33 `retry` e 6 `gave-up`) em 9 caminhos `kil-business-infra-*`, todos verificados ausentes por nome literal depois do processo terminar |
+
+**Falhas e repetições:** só o `pnpm.cmd check` #1, descrito acima. Foi repetido uma vez sem qualquer alteração. Nenhum limite, *timeout* ou configuração de teste foi alterado. O padrão coincide com ocorrências anteriores da PD-65 (por exemplo, SM-1-D-R2 e D-174).
+
+**Não executado:** revisão independente desta cobertura e merge.
+
+### 8.4 Recursos temporários
+
+- **Pasta:** `C:\Users\silve\AppData\Local\Temp\claude\s\644061302770\scratchpad\sm-1a-f2`, com:
+  - registos `commerce-tests-1.log`, `mutation-M7.log`, `isolated-4.log`, `check.log` e `check-2.log`;
+  - listas de caminhos PD-65 `dirs-check.log.txt` e `dirs-check-2.log.txt`;
+  - *script* `mutate-m7.mjs`;
+  - cópia de reposição em `mutation-backups/`.
+
+Nada foi eliminado.
+
+### 8.5 Estado
+
+RV-SM1AM-01 foi fechado pela SM-1a-F1 e confirmado pela SM-1a-F1-M; RV-F1M-01 fica fechado por este teste, e RV-F1M-02 é informativo, sem acção. Não há achados abertos nas revisões da SM-1a. **O PR #86 (Draft) fica pronto para a decisão final de integração pelo responsável.** O merge exige GO expresso. SM-1b, persistência, migrações, serviços, desktop, `fiscal` e regras fiscais reais continuam NO-GO.
