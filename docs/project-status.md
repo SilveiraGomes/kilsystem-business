@@ -1,5 +1,45 @@
 # Estado do projecto
 
+**SM-1a-F2 — fecho da cobertura RV-F1M-01 (2026-12-13).** A revisão incremental SM-1a-F1-M (`review/sm-1a-f1-independent` `857a175`) deu GO a RV-SM1AM-01 e registou RV-F1M-01 (Baixo, não bloqueante) e RV-F1M-02 (Informativo). Commit único de teste na branch `feat/sm-1a-commerce-core` sobre `bd10e8e` (este registo); código de produção inalterado. Evidência em [SM-1a §8](tasks/SM-1a.md#8-sm-1a-f2--fecho-da-cobertura-rv-f1m-01-claude-code-2026-12-13).
+- **Teste:** PO-04, com uma porta injectada `TAX-DEMO-X` v3. As referências da fachada, do resultado, das linhas e do resumo são coerentes. V-16 mantém 173,95 Kz e os invariantes monetários. As referências diferentes, incluindo `TAX-DEMO-A` v1, são recusadas com `policy-mismatch`.
+- **Validação:** Node `v24.22.3`.
+  - Testes `commerce`: 97/97.
+  - A mutação M7 (`TAX_DEMO_A` fixo) é detectada pelo PO-04.
+  - `git diff --check` com saída 0.
+  - `pnpm.cmd check` #1 com saída 1, por 4 *timeouts* PD-65 sem asserção em testes SQLite não alterados; os 4 ficheiros passam isolados (430/430).
+  - `pnpm.cmd check` #2 com saída 0: 2 274 + 2 esperadas, 14 *builds*, zero *timeouts*.
+  - PD-65: 39 eventos (33 `retry`, 6 `gave-up`) em cada execução; os 9 caminhos estão ausentes.
+- **Estado:** RV-F1M-01 fechado; sem achados abertos nas revisões da SM-1a. **O PR #86 (Draft) está pronto para a decisão final de integração**, que exige GO expresso do responsável. SM-1b, persistência, migrações, serviços, desktop, `fiscal` e regras fiscais reais continuam NO-GO.
+
+**SM-1a-F1 — correcção dirigida de RV-SM1AM-01 (2026-12-13).** Revisão independente SM-1a-M (Codex, `review/sm-1a-independent` `08f503b`): GO condicionado com um único achado Baixo. Correcção na branch `feat/sm-1a-commerce-core` sobre `e5e5b55`, em commit único (este registo). Evidência em [SM-1a §7](tasks/SM-1a.md#7-sm-1a-f1--correcção-dirigida-de-rv-sm1am-01-claude-code-2026-12-13).
+- **Correcção:** `createAritDemo1Policy` deixa de expor a porta injectada mutável e passa a expor em `taxBreakdown` uma fachada congelada. A fachada tem a referência e a função capturadas na criação, as mesmas que o cálculo usa. A porta continua a ser lida uma vez e a função a ser chamada com a porta como `this`. Sem alteração aritmética, fiscal, de razões de erro ou de API exportada.
+- **Validação:** Node `v24.22.3`.
+  - Testes `commerce`: 96/96, com os novos PO-02 e PO-03.
+  - V-16 continua com 173,95 Kz de imposto demonstrativo, também com a porta injectada mutada depois da criação.
+  - 7/7 mutações detectadas, incluindo o regresso à retenção da porta original.
+  - *Smoke* do `dist` 14/14.
+  - `git diff --check` com saída 0.
+  - `pnpm.cmd check` com saída 0 à segunda execução; a primeira falhou no *lint* (`no-this-alias` num teste novo), corrigido. Resultado: 2 273 aprovados + 2 esperadas e 14 *builds*.
+  - PD-65: 39 eventos (33 `retry`, 6 `gave-up`), sem *timeouts*; os 9 caminhos citados estão ausentes.
+- **Estado:** RV-SM1AM-01 corrigido; aguarda revisão incremental independente limitada ao achado e GO expresso de merge do PR #86 (Draft). SM-1b, persistência, migrações, serviços, desktop, `fiscal` e regras fiscais reais continuam NO-GO.
+
+**SM-1a — núcleo comercial puro implementado (2026-12-12), M1 + M2.** Branch `feat/sm-1a-commerce-core`, a partir da `main` `5f9b391`. Commits: M1 `a9c77c0` e M2 (este registo). Evidência em [SM-1a §6](tasks/SM-1a.md#6-execução-e-evidência-claude-code-2026-12-12).
+- **Entrega:** pacote `@kil-business/commerce`, dependente só de `shared-types`. Contém:
+  - tipos exactos opacos em `bigint`, com classes e protótipos congelados;
+  - gramática e DTO;
+  - unidades com a conversão `G → KG`;
+  - *half-up*, maior resto e devolução só do montante final;
+  - `ARIT-DEMO-1`/`TAX-DEMO-A` demonstrativas e injectáveis;
+  - `calculateDocument` por etapas.
+  SM1DR2EM-01/02 fechados por testes; SM1-PEND-01 mantida fora do recorte.
+- **Validação:** Node `v24.22.3`.
+  - 94 testes novos.
+  - `pnpm.cmd check` aprovado à primeira nos dois marcos; no M2, 2 271 aprovados + 2 esperadas e 14 *builds*.
+  - PD-65 sem *timeouts*; 39 eventos de limpeza e os caminhos citados ausentes.
+  - 16 mutações dirigidas: 15 detectadas e 1 equivalente (`new.target`), como previsto.
+  - *Smoke* do `dist` 5/5.
+- **Estado:** aguarda revisão independente e GO expresso de merge. SM-1b, persistência, migrações, serviços, desktop, `fiscal` e regras fiscais reais continuam NO-GO.
+
 **SM-1a — GO restrito de implementação pela D-290 (2026-12-12).** Novo mandato [SM-1a](tasks/SM-1a.md): pacote puro `packages/commerce` com tipos monetários exactos, unidades e conversões, primitivas, `ARIT-DEMO-1`/`TAX-DEMO-A` demonstrativas, operação de documento e testes; dois marcos M1/M2 na mesma branch, revisão independente e merge somente mediante GO explícito. Nenhum código implementado por este registo. SM-1b, `fiscal`, `database`, migrações, serviços, desktop, operação real, D3-A, D4, E1.08 e SM-F permanecem NO-GO. Referência normativa de contratos: D-289 e SM-1-D.
 
 **SM-1-D-INT — Gate documental ratificado pela D-289 (2026-12-12).** O PR #82 foi integrado na `main` (`3c536ccd4de58d329b2ba54e52aad7d5c1e99cdd`) após GO final da revisão SM-1-D-R2-E-M. O PR #83 integra a revisão histórica SM-1-D-M (`e2c7bf86342a785cbce91cd427b4aee9b0328c7b`). As revisões subsequentes R1-M, R2-M e R2-E-M são incorporadas sem reescrever os relatórios; ver [SM-1-D-INT](tasks/SM-1-D-INT.md). A D-289 ratifica DP-SM0-02, 05, 06 apenas demonstrativa, 08 apenas demonstrativa e 09 (primeiro recorte), preservando D-010 e D-019; `ARIT-DEMO-1` e `TAX-DEMO-A` não são regras fiscais reais. Informativos SM1DR2EM-01/02 e SM1-PEND-01 permanecem registados. **D-289 não autoriza implementar SM-1a/SM-1b nem operar ou emitir fiscalmente; implementação exige mandato separado.**
