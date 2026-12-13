@@ -1,5 +1,10 @@
 import { accumulatedFinalReturn, allocateLargestRemainder } from './arithmetic.js';
-import { calculateDemonstrationDocument, type DocumentPolicyContext } from './document.js';
+import {
+  calculateDemonstrationDocument,
+  validateDemonstrationReadings,
+  type DocumentPolicyContext,
+  type ReadingPolicyContext,
+} from './document.js';
 import type {
   CommercialArithmeticPolicy,
   DemonstrationTax,
@@ -98,11 +103,17 @@ export function createAritDemo1Policy(taxBreakdown: TaxBreakdownPolicy = createT
     taxBreakdownPolicy: facade.reference,
     splitIncludedTax: (finalAmount: Money, tax: DemonstrationTax) => facade.splitIncludedTax(finalAmount, tax),
   });
+  // A validação de leituras só recebe as referências: a porta fica fora do seu alcance (D-291 (3)).
+  const readingContext: ReadingPolicyContext = Object.freeze({
+    arithmeticPolicy: ARIT_DEMO_1,
+    taxBreakdownPolicy: facade.reference,
+  });
   const policy: DemonstrationArithmeticPolicy = {
     reference: ARIT_DEMO_1,
     classification: 'DEMONSTRATION',
     taxBreakdown: facade,
     calculateDocument: (input) => calculateDemonstrationDocument(input, context),
+    validateReadings: (input) => validateDemonstrationReadings(input, readingContext),
     allocate: (amount, parts) => allocateLargestRemainder(amount, parts),
     calculateAccumulatedFinalReturn: (input) => accumulatedFinalReturn(input),
   };

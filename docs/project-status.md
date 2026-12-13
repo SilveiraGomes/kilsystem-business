@@ -1,5 +1,15 @@
 # Estado do projecto
 
+**SM-1b-M1 — validação de leituras em `commerce` (2026-12-13).** Branch `feat/sm-1b-retail-line-merge` (worktree `C:/KIL-WT/sm-1b`), a partir da `main` `a127569`. Evidência em [SM-1b §5](tasks/SM-1b.md#5-execução-m1-claude-code-2026-12-13).
+- `CommercialArithmeticPolicy.validateReadings({ tenantId, currency, lines })` executa só a etapa 0 existente, com `DocumentDiscount.NONE`. Devolve cópias normalizadas e congeladas.
+- O contexto da validação contém só as referências da política: a porta de decomposição fica fora de alcance por tipo. Etapas 1 a 4 inalteradas.
+- Sem exportação de marcas e sem razão nova.
+- Testes VR-01..14: forjados, `Proxy`, *getters*, posições, tenants, moeda e política, ausência de porta e de erros monetários, e equivalência com `calculateDocument` em 400 amostras.
+- CM-A06 passa a fixar também os membros da política. Mutações MU-1..5 detectadas.
+- Validação: `pnpm.cmd check` com Node 24.22.3, saída 0 (2 288 + 2 *expected fail*, 0 *timeouts*), depois de um #1 recusado pelo *lint* por falta de `dist` numa worktree nova (O-M1-01, preexistente).
+- PD-65: 39 avisos de limpeza, 6 desistências, 9 caminhos ausentes no fim.
+- **Estado:** M2 não iniciado; sem PR (`gh` indisponível); revisão independente e GO de merge pendentes. `database`, `fiscal`, serviços, APIs, desktop e POS continuam NO-GO.
+
 **SM-1b — mandato restrito de implementação (D-291, 2026-12-13).** Deliberações sobre [SM-1b-D](tasks/SM-1b-D.md) e [SM-1b-D-M](tasks/SM-1b-D-M.md): opção A para desconto de linha em valor (não fundir), posição mínima, duplicadas recusadas, proveniência, overflow como `arithmetic-overflow`, KG/L separados. A recomendação R-A foi substituída pela **R-B restrita**: validação apenas estrutural no `commerce` antes de fundir, sem execução dupla de cálculo ou porta de imposto. Mandato [SM-1b](tasks/SM-1b.md) permite implementação em branch própria e exige revisão independente e GO de merge posterior. **Ainda não há código SM-1b integrado nem autorização operacional/fiscal.**
 
 **SM-1b-D — proposta de recorte técnico preparada (2026-12-13).** [SM-1b-D](tasks/SM-1b-D.md) delimita o pacote sectorial `retail-supermarket`: fusão só de leituras `UN` equivalentes, V-01/V-08 e CA-06.7, preservação de versões e posições, não fusão de peso variável, adaptação de CM-A05 sem permitir dependência inversa. **Pendente decisão** sobre desconto fixo por linha `AMOUNT` e posições duplicadas. **Sem GO de implementação**: documento proposto, sem código SM-1b, serviços, SQLite, equipamentos ou regras fiscais reais.

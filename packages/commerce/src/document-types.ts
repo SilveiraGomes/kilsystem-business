@@ -93,6 +93,18 @@ export interface CommercialDocumentInput {
   readonly documentDiscount: DocumentDiscount;
 }
 
+/**
+ * Leituras a validar antes de uma composição sectorial (SM-1b M1, D-291 (3)). Os campos têm os nomes
+ * do documento para que razões e campos de erro sejam os da etapa 0 de `calculateDocument`.
+ */
+export interface CommercialReadingsInput {
+  /** Do `TenantContext` autenticado da composição; nunca inferido de uma leitura. */
+  readonly tenantId: TenantId;
+  readonly currency: CurrencyCode;
+  /** Lista integral das leituras originais; pelo menos uma. */
+  readonly lines: readonly CommercialLineInput[];
+}
+
 export interface TaxSummaryEntry {
   readonly classification: 'DEMONSTRATION';
   readonly rate: TaxRate;
@@ -134,6 +146,11 @@ export interface CommercialArithmeticPolicy {
   readonly taxBreakdown: TaxBreakdownPolicy;
   /** Passos 1 a 6. */
   calculateDocument(input: CommercialDocumentInput): CommercialDocumentResult;
+  /**
+   * Só a etapa 0 de `calculateDocument`, com desconto de documento `NONE`: devolve cópias próprias
+   * normalizadas e congeladas das leituras. Sem passos 1 a 6 e sem chamar a porta de decomposição.
+   */
+  validateReadings(input: CommercialReadingsInput): readonly CommercialLineInput[];
   /** Passos 4 e 7. */
   allocate(amount: Money, parts: readonly AllocationPart[]): readonly AllocatedPart[];
   /** Só montante final. */

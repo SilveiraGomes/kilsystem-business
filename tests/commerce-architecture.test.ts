@@ -139,6 +139,21 @@ describe('commerce package architecture (SM-1a)', () => {
       ].sort(),
     );
     expect(names.filter((name) => /^(?:is|has)[A-Z]/.test(name))).toEqual([]);
+    // SM-1b M1 (D-291 (3)): o contrato aditivo é só o método `validateReadings` da política, sem
+    // nova exportação de execução nem verificação de marca pública.
+    const policyMembers = Object.keys(publicApi.createAritDemo1Policy()).sort();
+    expect(policyMembers).toEqual(
+      [
+        'allocate',
+        'calculateAccumulatedFinalReturn',
+        'calculateDocument',
+        'classification',
+        'reference',
+        'taxBreakdown',
+        'validateReadings',
+      ].sort(),
+    );
+    expect(policyMembers.filter((name) => /^(?:is|has)[A-Z]/.test(name))).toEqual([]);
   });
 
   it('[CM-A05] is not a dependency of retail, fiscal, database, apps or services in this increment', () => {
