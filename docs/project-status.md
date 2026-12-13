@@ -1,5 +1,7 @@
 # Estado do projecto
 
+**SM-1a-INT — arquivo de pareceres após integração (2026-12-13).** O PR #86 foi integrado na `main` em `a5ca755a50e44f2fc7be349c76c765148a5a642d`. Pareceres originais [SM-1a-M](tasks/SM-1a-M.md) (Codex, GO condicionado) e [SM-1a-F1-M](tasks/SM-1a-F1-M.md) (Claude, GO dirigido) preservados sem alterações; F1 fechou RV-SM1AM-01 e F2 fechou RV-F1M-01 com PO-04, sem alterar código de produção. Ver [SM-1a-INT](tasks/SM-1a-INT.md). Esta integração documental não autoriza SM-1b, persistência nem fiscalidade real.
+
 **SM-1a-F2 — fecho da cobertura RV-F1M-01 (2026-12-13).** A revisão incremental SM-1a-F1-M (`review/sm-1a-f1-independent` `857a175`) deu GO a RV-SM1AM-01 e registou RV-F1M-01 (Baixo, não bloqueante) e RV-F1M-02 (Informativo). Commit único de teste na branch `feat/sm-1a-commerce-core` sobre `bd10e8e` (este registo); código de produção inalterado. Evidência em [SM-1a §8](tasks/SM-1a.md#8-sm-1a-f2--fecho-da-cobertura-rv-f1m-01-claude-code-2026-12-13).
 - **Teste:** PO-04, com uma porta injectada `TAX-DEMO-X` v3. As referências da fachada, do resultado, das linhas e do resumo são coerentes. V-16 mantém 173,95 Kz e os invariantes monetários. As referências diferentes, incluindo `TAX-DEMO-A` v1, são recusadas com `policy-mismatch`.
 - **Validação:** Node `v24.22.3`.
