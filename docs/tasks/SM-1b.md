@@ -1,6 +1,6 @@
 # SM-1b — Mandato de implementação do núcleo sectorial Supermercado
 
-- **Estado:** **GO RESTRITO de implementação concedido pela D-291**, em 2026-12-13. **M1 e M2 implementados** na branch `feat/sm-1b-retail-line-merge` (§5, §6; PR #89 em Draft); **revisão independente de M1+M2 pendente** e **merge não autorizado**.
+- **Estado:** **integrada na `main` pelo PR #89**, merge `f960859db7b5a3befdbf08cfdb2cd39af192d80c`, depois do GO técnico independente [SM-1b-M](SM-1b-M.md) sobre o HEAD auditado `21397216f1b9a6b8dc3e02fa2314b1cb9fa8b736` e do GO expresso do responsável. Arquivo e validação pós-merge em [SM-1b-INT](SM-1b-INT.md). O âmbito continua demonstrativo e não operacional.
 - **Base:** `main` após integração do PR documental #88 contendo D-291, [SM-1b-D](SM-1b-D.md) e [SM-1b-D-M](SM-1b-D-M.md). Confirmar SHA remoto antes de criar a branch.
 - **Execução:** Claude Code, com agente de revisão independente após publicação; não desenvolver directamente na `main`.
 - **Branch sugerida:** `feat/sm-1b-retail-line-merge` em worktree isolada.
@@ -298,3 +298,11 @@ Resultados demonstrativos, sem validade fiscal. Merge só com GO expresso.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
+
+## 7. Encerramento e integração (2026-12-14)
+
+O PR #89 foi actualizado com o resultado da revisão independente, retirado de Draft e integrado por commit de merge `f960859db7b5a3befdbf08cfdb2cd39af192d80c`, protegido pelo HEAD esperado `21397216f1b9a6b8dc3e02fa2314b1cb9fa8b736`. A `main` integrada foi sincronizada e validada com Node `v24.22.3`; depois da preparação local documentada em O-M1-01, o `pnpm.cmd check` final aprovou 2.316 testes + 2 expected fail e 15 builds.
+
+O parecer [SM-1b-M](SM-1b-M.md) fica arquivado sem alteração de conteúdo. A observação SM1BM-I01 é condição obrigatória para a futura composição: tenant proveniente de contexto autenticado e política `CommercialArithmeticPolicy` criada/configurada pelo sistema, nunca escolhida por dados ou código não confiável. Ver [SM-1b-INT](SM-1b-INT.md) e D-292.
+
+SM-2 é a próxima etapa prevista no roteiro, mas permanece não autorizada; este encerramento não inicia nova implementação sectorial.

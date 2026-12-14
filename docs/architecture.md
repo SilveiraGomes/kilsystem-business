@@ -488,11 +488,14 @@ A [C3-R](tasks/E1.07-D3-PD88-P-C3-R.md) ratifica D-272 a D-275 por D-276 e fecha
 - `packages/shared-types`: contratos de domínio multiempresa, de identidade, de associações, de sessões e de autorização (E1.07-D1), e interfaces de repositório, sem dependência de infraestrutura.
 - `packages/database`: persistência SQLite local (ligação, migrações, repositórios multiempresa, directório de identidades e associações); fronteira futura para PostgreSQL.
 - `packages/commerce`: núcleo comercial puro (SM-1a, D-289/D-290): tipos exactos `bigint` opacos, unidades, primitivas de arredondamento e rateio, e o documento demonstrativo `ARIT-DEMO-1`/`TAX-DEMO-A`; depende só de `shared-types`, sem persistência nem regras fiscais reais.
+- `packages/retail-supermarket`: regra sectorial pura da SM-1b (D-291/D-292), dependente apenas de `commerce` e `shared-types`; valida e funde leituras `UN` equivalentes antes do cálculo comercial, sem persistência, I/O, equipamento ou fiscalidade real.
 - `packages/accounting`: fronteira do domínio contabilístico.
 - `packages/fiscal`: fronteira do domínio fiscal.
 - `packages/licensing`: porta de integração com licenciamento.
 - `packages/ui`: componentes visuais partilháveis.
 - `tests`: testes transversais; `tests/support` contém dados de teste, a suite de contrato, o duplo em memória, o suporte a bases SQLite temporárias e o suporte ao serviço local.
+
+**Fronteira de composição da SM-1b (SM1BM-I01, D-292).** `CommercialArithmeticPolicy` é uma porta estrutural injectável: a composição futura tem de fornecer uma instância confiável criada/configurada pelo sistema e um `tenantId` derivado de contexto autenticado e validado. Nem a implementação da política nem o tenant podem ser escolhidos pelo pedido, por dados do cliente ou por código não confiável. Tornar a política externamente seleccionável reabre a revisão como defeito de segurança bloqueante.
 
 ## Decisões pendentes
 
