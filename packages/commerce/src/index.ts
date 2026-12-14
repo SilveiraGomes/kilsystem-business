@@ -30,6 +30,7 @@ export type {
   CommercialDocumentResult,
   CommercialLineInput,
   CommercialLineResult,
+  CommercialReadingsInput,
   DemonstrationTax,
   DocumentDiscount,
   LineDiscount,

@@ -30,6 +30,9 @@ export interface DocumentPolicyContext {
   readonly splitIncludedTax: (finalAmount: Money, tax: DemonstrationTax) => unknown;
 }
 
+/** Só as referências da política: a etapa 0 não recebe a porta de decomposição (SM-1b M1, D-291 (3)). */
+export type ReadingPolicyContext = Pick<DocumentPolicyContext, 'arithmeticPolicy' | 'taxBreakdownPolicy'>;
+
 const DEMONSTRATION = 'DEMONSTRATION';
 const POLICY_ID = /^[A-Z0-9][A-Z0-9-]{0,63}$/;
 
@@ -241,7 +244,7 @@ interface LineIdentifiers {
 /** Passo 2: identificadores e referências; versões misturadas; política e classificação. */
 function checkReferences(
   document: RawDocument,
-  context: DocumentPolicyContext,
+  context: ReadingPolicyContext,
 ): { readonly tenantId: TenantId; readonly lines: readonly LineIdentifiers[] } {
   const tenantId = tenantIdAt(document.fields.tenantId, 'tenantId');
   const identifiers = document.lines.map((line, index) => {
@@ -396,7 +399,7 @@ interface ValidatedDocument {
   readonly taxBreakdownPolicy: PolicyReference;
 }
 
-function validateDocument(input: unknown, context: DocumentPolicyContext): ValidatedDocument {
+function validateDocument(input: unknown, context: ReadingPolicyContext): ValidatedDocument {
   const document = readDocument(input);
   checkShape(document);
   const references = checkReferences(document, context);
@@ -444,6 +447,26 @@ function validateDocument(input: unknown, context: DocumentPolicyContext): Valid
     arithmeticPolicy: first.arithmeticPolicy,
     taxBreakdownPolicy: first.taxBreakdownPolicy,
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Validação de leituras (SM-1b M1, D-291 (3)): só a etapa 0, sem etapas 1 a 4.
+// ---------------------------------------------------------------------------------------------
+
+const READING_KEYS = ['tenantId', 'currency', 'lines'] as const;
+const NO_DOCUMENT_DISCOUNT: DocumentDiscount = Object.freeze({ kind: 'NONE' });
+
+/**
+ * Executa a etapa 0 de `calculateDemonstrationDocument` sobre as leituras, com desconto de documento
+ * `NONE`, e devolve as cópias próprias validadas, normalizadas e congeladas. Lê `tenantId`, `currency`
+ * e `lines` uma única vez; não lê nenhum outro campo da entrada. Não executa aritmética monetária,
+ * descontos, rateio, imposto nem a porta injectada (o contexto nem a contém). Recusa exactamente as
+ * entradas que a etapa 0 de `calculateDocument` recusaria, com a mesma razão e o mesmo campo.
+ */
+export function validateDemonstrationReadings(input: unknown, context: ReadingPolicyContext): readonly CommercialLineInput[] {
+  const readings = readRecord(input, READING_KEYS);
+  if (!readings.isRecord) return fail('invalid-instance', 'document');
+  return validateDocument({ ...readings.fields, documentDiscount: NO_DOCUMENT_DISCOUNT }, context).lines;
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -139,18 +139,39 @@ describe('commerce package architecture (SM-1a)', () => {
       ].sort(),
     );
     expect(names.filter((name) => /^(?:is|has)[A-Z]/.test(name))).toEqual([]);
+    // SM-1b M1 (D-291 (3)): o contrato aditivo é só o método `validateReadings` da política, sem
+    // nova exportação de execução nem verificação de marca pública.
+    const policyMembers = Object.keys(publicApi.createAritDemo1Policy()).sort();
+    expect(policyMembers).toEqual(
+      [
+        'allocate',
+        'calculateAccumulatedFinalReturn',
+        'calculateDocument',
+        'classification',
+        'reference',
+        'taxBreakdown',
+        'validateReadings',
+      ].sort(),
+    );
+    expect(policyMembers.filter((name) => /^(?:is|has)[A-Z]/.test(name))).toEqual([]);
   });
 
-  it('[CM-A05] is not a dependency of retail, fiscal, database, apps or services in this increment', () => {
+  // SM-1b (D-291 (6)): substitui a proibição global da SM-1a por uma lista explícita de consumidores.
+  it('[CM-A05] [SM1B-13] has exactly one consumer, retail-supermarket, as a workspace dependency', () => {
+    const consumers: string[] = [];
     for (const { directory, manifest } of workspaceManifests()) {
       if (directory === PACKAGE_ROOT) continue;
-      const declared = {
-        ...manifest.dependencies,
-        ...manifest.devDependencies,
-        ...manifest.peerDependencies,
-        ...manifest.optionalDependencies,
-      };
-      expect(Object.keys(declared), directory).not.toContain('@kil-business/commerce');
+      const relative = path.relative(REPOSITORY_ROOT, directory).split(path.sep).join('/');
+      for (const field of ['devDependencies', 'peerDependencies', 'optionalDependencies'] as const) {
+        expect(Object.keys(manifest[field] ?? {}), `${relative} ${field}`).not.toContain('@kil-business/commerce');
+      }
+      const version = manifest.dependencies?.['@kil-business/commerce'];
+      if (version === undefined) continue;
+      consumers.push(relative);
+      expect(version, relative).toBe('workspace:*');
     }
+    expect(consumers).toEqual(['packages/retail-supermarket']);
+    // A dependência inversa continua proibida (CM-A02 e CM-A03 inalterados).
+    expect(Object.keys(readManifest(PACKAGE_ROOT).dependencies ?? {})).not.toContain('@kil-business/retail-supermarket');
   });
 });
